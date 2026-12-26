@@ -63,6 +63,7 @@ import com.example.ui.components.SecondaryOutlinedButton
 import com.example.ui.theme.ObraSeguraTokens
 import com.example.util.TrainingLogic
 import com.example.util.TtsController
+import kotlin.random.Random
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,19 +79,20 @@ fun QuizScreen(
     val isSpeaking by ttsController.isSpeaking.collectAsStateWithLifecycle()
 
     val questions = course.questions
-    var attemptSeed by rememberSaveable { mutableIntStateOf(0) }
+    var attemptSeed by rememberSaveable { mutableIntStateOf(Random.nextInt()) }
     var questionIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedOption by rememberSaveable { mutableIntStateOf(-1) }
     var correctCount by rememberSaveable { mutableIntStateOf(0) }
     var showSummary by rememberSaveable { mutableStateOf(false) }
 
-    // Shuffles option order per attempt while preserving exact correct index
+    // Deterministic shuffle per attempt & question so rotating keeps the exact same option order
     val shuffledList = remember(course.id, attemptSeed) {
-        questions.map { q ->
+        questions.mapIndexed { index, q ->
             TrainingLogic.shuffleOptions(
                 esOptions = q.options.es,
                 enOptions = q.options.en,
                 originalCorrectIndex = q.correctIndex,
+                random = Random(attemptSeed + index * 31),
             )
         }
     }
@@ -104,7 +106,7 @@ fun QuizScreen(
     }
 
     fun resetQuiz() {
-        attemptSeed += 1
+        attemptSeed = Random.nextInt()
         questionIndex = 0
         selectedOption = -1
         correctCount = 0

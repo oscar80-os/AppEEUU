@@ -81,6 +81,7 @@ data class AppSettings(
     val recoveryCodeHash: String = "",
     val recoveryCodeSalt: String = "",
     val lastBackupAtMillis: Long = 0L,
+    val firstSetupAtMillis: Long = 0L,
     val reminderDays: Int = 0, // 0 = off, optional reminder interval in days
     val isLoaded: Boolean = false,
 ) {
@@ -88,7 +89,7 @@ data class AppSettings(
     val needsBackupReminder: Boolean
         get() {
             if (!onboardingCompleted) return false
-            val base = lastBackupAtMillis
+            val base = if (lastBackupAtMillis > 0L) lastBackupAtMillis else firstSetupAtMillis
             if (base == 0L) return false
             val thirtyDays = 30L * 24 * 60 * 60 * 1000
             return (System.currentTimeMillis() - base) >= thirtyDays

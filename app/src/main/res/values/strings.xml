@@ -104,6 +104,12 @@
     <string name="home_resume_draft_body">Tiene una sesión sin guardar (%1$d de %2$d trabajadores listos).</string>
     <string name="home_resume_draft_action">Continuar charla</string>
     <string name="home_resume_draft_discard">Descartar</string>
+    <string name="home_reminder_due_title">Recordatorio de repaso (%1$d días)</string>
+    <string name="home_reminder_due_body">%1$d trabajadores tienen cursos que cumplieron su plazo opcional de repaso. No es una exigencia legal.</string>
+    <string name="draft_replace_title">Hay una charla sin terminar</string>
+    <string name="draft_replace_body">¿Desea continuar la charla anterior (%1$d de %2$d listos) o descartarla y empezar otra?</string>
+    <string name="draft_replace_continue">Continuar la anterior</string>
+    <string name="draft_replace_discard_start">Descartar y empezar otra</string>
 
     <!-- Courses -->
     <string name="courses_title">Cursos de seguridad</string>
@@ -210,6 +216,8 @@
     <string name="team_detail_pending">Cursos pendientes</string>
     <string name="team_detail_last_date">Última fecha registrada: %1$s</string>
     <string name="team_detail_none">Ninguno todavía</string>
+    <string name="team_detail_due_review">Para repasar (plazo opcional de %1$d días, no es exigencia legal)</string>
+    <string name="team_card_due_badge">%1$d para repasar</string>
     <string name="team_card_tap_hint">Ver avance del trabajador</string>
 
     <!-- Records -->
@@ -261,11 +269,12 @@
     <string name="settings_backup_restore">Restaurar respaldo</string>
     <string name="settings_backup_password_label">Contraseña de cifrado (mín. 6 caracteres)</string>
     <string name="settings_backup_password_error">Use al menos 6 caracteres.</string>
-    <string name="settings_backup_created">Respaldo cifrado guardado.</string>
+    <string name="settings_backup_created">Respaldo guardado y verificado (%1$d trabajadores, %2$d sesiones, %3$d firmas).</string>
+    <string name="settings_backup_create_failed">No se pudo verificar el respaldo. Se eliminó el archivo incompleto.</string>
     <string name="settings_backup_restored">Respaldo restaurado correctamente.</string>
     <string name="settings_backup_invalid">No se pudo abrir el respaldo. Verifique la contraseña o el archivo.</string>
     <string name="settings_backup_restore_confirm_title">¿Restaurar este respaldo?</string>
-    <string name="settings_backup_restore_confirm_body">El archivo es válido. Al restaurar se reemplazarán los trabajadores, sesiones y firmas actuales en este teléfono.</string>
+    <string name="settings_backup_restore_confirm_body">El archivo es válido y contiene %1$d trabajadores, %2$d sesiones y %3$d firmas. Al restaurar se reemplazarán los datos actuales.</string>
     <string name="settings_backup_restore_confirm_button">Sí, restaurar</string>
     <string name="settings_backup_never">Todavía no</string>
     <string name="settings_backup_working">Procesando respaldo cifrado…</string>
@@ -288,6 +297,7 @@
     <string name="pin_gate_legacy_notice">Su PIN anterior es de 4 dígitos. Ingréselo para crear un nuevo PIN de 6 dígitos.</string>
     <string name="pin_gate_error">PIN incorrecto. Intente de nuevo.</string>
     <string name="pin_gate_locked">Demasiados intentos. Espere %1$d segundos.</string>
+    <string name="pin_gate_verifying">Verificando…</string>
     <string name="pin_gate_backspace">Borrar dígito</string>
     <string name="pin_gate_dot_cd">Dígito %1$d ingresado</string>
     <string name="pin_gate_dot_empty_cd">Dígito %1$d vacío</string>

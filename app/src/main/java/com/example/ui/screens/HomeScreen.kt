@@ -70,6 +70,8 @@ fun HomeScreen(
     sessions: List<SessionWithParticipants>,
     completedCourseIdsCount: Int,
     totalCoursesCount: Int,
+    reminderDays: Int = 0,
+    dueForReviewWorkersCount: Int = 0,
     activeDraft: ActiveSessionDraft? = null,
     onResumeDraft: () -> Unit = {},
     onDiscardDraft: () -> Unit = {},
@@ -207,6 +209,52 @@ fun HomeScreen(
                         PrimaryNavyButton(
                             text = stringResource(R.string.home_backup_reminder_action),
                             onClick = onOpenSettings,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Optional course review reminder (explicitly not a legal requirement)
+        if (reminderDays > 0 && dueForReviewWorkersCount > 0) {
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 600.dp)
+                        .testTag("home_review_reminder_card"),
+                    shape = RoundedCornerShape(18.dp),
+                    color = ObraSeguraTokens.colors.navySoft,
+                    border = BorderStroke(1.2.dp, ObraSeguraTokens.colors.subtleBorder),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = stringResource(R.string.home_reminder_due_title, reminderDays),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.home_reminder_due_body, dueForReviewWorkersCount),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        SecondaryOutlinedButton(
+                            text = stringResource(R.string.home_manage_team),
+                            icon = Icons.Rounded.Groups,
+                            onClick = onOpenTeam,
                         )
                     }
                 }

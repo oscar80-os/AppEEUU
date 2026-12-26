@@ -167,6 +167,65 @@ class TrainingLogicTest {
         assertFalse(normalized.contains("-"))
     }
 
+    @Test
+    fun reminderDays_identifiesCoursesDueForOptionalReview() {
+        val dayMs = 24L * 60L * 60L * 1000L
+        val now = 1_750_000_000_000L
+        val courses = listOf(sampleCourse("c1"), sampleCourse("c2"))
+        val w1 = WorkerEntity(id = 1, fullName = "Ana", trade = "Limpieza")
+        val oldSession = TrainingSessionEntity(
+            id = 1, sessionUuid = "r1", courseId = "c1",
+            courseTitleEs = "C1", courseTitleEn = "C1", courseVersion = "",
+            courseWasDraft = true, companyName = "Co", supervisorName = "Sup",
+            jobSite = "", talkLanguage = "es", isLegacyGroup = false, createdAtMillis = now - 35L * dayMs,
+        )
+        val recentSession = TrainingSessionEntity(
+            id = 2, sessionUuid = "r2", courseId = "c2",
+            courseTitleEs = "C2", courseTitleEn = "C2", courseVersion = "",
+            courseWasDraft = true, companyName = "Co", supervisorName = "Sup",
+            jobSite = "", talkLanguage = "es", isLegacyGroup = false, createdAtMillis = now - 10L * dayMs,
+        )
+        val sessions = listOf(
+            SessionWithParticipants(
+                session = oldSession,
+                participants = listOf(
+                    SessionParticipantEntity(
+                        id = 1, sessionId = 1, workerId = 1, workerName = "Ana", workerTrade = "Limpieza",
+                        correctAnswers = 5, totalQuestions = 5, scorePercent = 100,
+                        status = ParticipantStatus.PASSED.dbValue, signaturePath = "",
+                        signedAtMillis = now - 35L * dayMs,
+                    ),
+                ),
+            ),
+            SessionWithParticipants(
+                session = recentSession,
+                participants = listOf(
+                    SessionParticipantEntity(
+                        id = 2, sessionId = 2, workerId = 1, workerName = "Ana", workerTrade = "Limpieza",
+                        correctAnswers = 4, totalQuestions = 5, scorePercent = 80,
+                        status = ParticipantStatus.PASSED.dbValue, signaturePath = "",
+                        signedAtMillis = now - 10L * dayMs,
+                    ),
+                ),
+            ),
+        )
+
+        // Reminder disabled
+        val off = TrainingLogic.workerCourseSummary(1L, sessions, courses, reminderDays = 0, nowMillis = now)
+        assertTrue(off.dueForReviewCourses.isEmpty())
+        assertEquals(0, TrainingLogic.countWorkersDueForReview(listOf(w1), sessions, courses, 0, now))
+
+        // 30-day optional reminder: c1 (35 days ago) is due, c2 (10 days ago) is not
+        val due30 = TrainingLogic.workerCourseSummary(1L, sessions, courses, reminderDays = 30, nowMillis = now)
+        assertEquals(listOf("c1"), due30.dueForReviewCourses.map { it.id })
+        assertEquals(1, TrainingLogic.countWorkersDueForReview(listOf(w1), sessions, courses, 30, now))
+
+        // 60-day optional reminder: neither is due yet
+        val due60 = TrainingLogic.workerCourseSummary(1L, sessions, courses, reminderDays = 60, nowMillis = now)
+        assertTrue(due60.dueForReviewCourses.isEmpty())
+        assertEquals(0, TrainingLogic.countWorkersDueForReview(listOf(w1), sessions, courses, 60, now))
+    }
+
     private fun sampleCourse(id: String) = Course(
         id = id, icon = "shield", durationMinutes = 5, isDraft = true,
         draftNotice = LocalizedText("Borrador", "Draft"),

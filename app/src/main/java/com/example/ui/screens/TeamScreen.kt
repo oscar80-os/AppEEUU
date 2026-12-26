@@ -72,6 +72,7 @@ fun TeamScreen(
     sessions: List<SessionWithParticipants>,
     courses: List<Course>,
     languageCode: String,
+    reminderDays: Int = 0,
     onAddWorker: (fullName: String, trade: String) -> Unit,
     onUpdateWorker: (worker: WorkerEntity, fullName: String, trade: String) -> Unit,
     onSetArchived: (workerId: Long, archived: Boolean) -> Unit,
@@ -202,8 +203,13 @@ fun TeamScreen(
             }
         } else {
             items(displayed, key = { it.id }) { worker ->
-                val summary = remember(worker.id, sessions, courses) {
-                    TrainingLogic.workerCourseSummary(worker.id, sessions, courses)
+                val summary = remember(worker.id, sessions, courses, reminderDays) {
+                    TrainingLogic.workerCourseSummary(
+                        workerId = worker.id,
+                        sessions = sessions,
+                        courses = courses,
+                        reminderDays = reminderDays,
+                    )
                 }
                 Surface(
                     modifier = Modifier
@@ -265,6 +271,16 @@ fun TeamScreen(
                                             } else {
                                                 MaterialTheme.colorScheme.primary
                                             },
+                                        )
+                                    }
+                                    if (reminderDays > 0 && summary.dueForReviewCourses.isNotEmpty()) {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.team_card_due_badge,
+                                                summary.dueForReviewCourses.size,
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = ObraSeguraTokens.colors.onWarningContainer,
                                         )
                                     }
                                 }
@@ -375,8 +391,13 @@ fun TeamScreen(
     }
 
     detailWorker?.let { worker ->
-        val summary = remember(worker.id, sessions, courses) {
-            TrainingLogic.workerCourseSummary(worker.id, sessions, courses)
+        val summary = remember(worker.id, sessions, courses, reminderDays) {
+            TrainingLogic.workerCourseSummary(
+                workerId = worker.id,
+                sessions = sessions,
+                courses = courses,
+                reminderDays = reminderDays,
+            )
         }
         AlertDialog(
             onDismissRequest = { detailWorker = null },
@@ -489,6 +510,29 @@ fun TeamScreen(
                                     text = course.title.get(languageCode),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = ObraSeguraTokens.colors.onWarningContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    if (reminderDays > 0 && summary.dueForReviewCourses.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.team_detail_due_review, reminderDays),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        summary.dueForReviewCourses.forEach { course ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ObraSeguraTokens.colors.navySoft,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = course.title.get(languageCode),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 )
                             }

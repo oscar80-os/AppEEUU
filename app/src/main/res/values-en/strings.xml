@@ -104,6 +104,12 @@
     <string name="home_resume_draft_body">You have an unsaved session (%1$d of %2$d workers finished).</string>
     <string name="home_resume_draft_action">Resume talk</string>
     <string name="home_resume_draft_discard">Discard</string>
+    <string name="home_reminder_due_title">Optional review reminder (%1$d days)</string>
+    <string name="home_reminder_due_body">%1$d workers have courses that reached your optional review interval. This is not a legal requirement.</string>
+    <string name="draft_replace_title">Unfinished talk found</string>
+    <string name="draft_replace_body">Do you want to continue the previous talk (%1$d of %2$d done) or discard it and start another?</string>
+    <string name="draft_replace_continue">Continue previous</string>
+    <string name="draft_replace_discard_start">Discard and start new</string>
 
     <!-- Courses -->
     <string name="courses_title">Safety courses</string>
@@ -210,6 +216,8 @@
     <string name="team_detail_pending">Pending courses</string>
     <string name="team_detail_last_date">Last recorded date: %1$s</string>
     <string name="team_detail_none">None yet</string>
+    <string name="team_detail_due_review">Due for review (optional %1$d-day reminder, not a legal requirement)</string>
+    <string name="team_card_due_badge">%1$d due for review</string>
     <string name="team_card_tap_hint">View worker progress</string>
 
     <!-- Records -->
@@ -261,11 +269,12 @@
     <string name="settings_backup_restore">Restore backup</string>
     <string name="settings_backup_password_label">Encryption password (min. 6 chars)</string>
     <string name="settings_backup_password_error">Use at least 6 characters.</string>
-    <string name="settings_backup_created">Encrypted backup saved.</string>
+    <string name="settings_backup_created">Backup saved and verified (%1$d workers, %2$d sessions, %3$d signatures).</string>
+    <string name="settings_backup_create_failed">Backup verification failed. The incomplete file was removed.</string>
     <string name="settings_backup_restored">Backup restored successfully.</string>
     <string name="settings_backup_invalid">Could not open backup. Check the password or file.</string>
     <string name="settings_backup_restore_confirm_title">Restore this backup?</string>
-    <string name="settings_backup_restore_confirm_body">The file is valid. Restoring will replace all current workers, sessions, and signatures on this phone.</string>
+    <string name="settings_backup_restore_confirm_body">The file is valid and contains %1$d workers, %2$d sessions, and %3$d signatures. Restoring will replace current data.</string>
     <string name="settings_backup_restore_confirm_button">Yes, restore</string>
     <string name="settings_backup_never">Not yet</string>
     <string name="settings_backup_working">Processing encrypted backup…</string>
@@ -288,6 +297,7 @@
     <string name="pin_gate_legacy_notice">Your previous PIN has 4 digits. Enter it to create a new 6-digit PIN.</string>
     <string name="pin_gate_error">Incorrect PIN. Try again.</string>
     <string name="pin_gate_locked">Too many attempts. Wait %1$d seconds.</string>
+    <string name="pin_gate_verifying">Verifying…</string>
     <string name="pin_gate_backspace">Delete digit</string>
     <string name="pin_gate_dot_cd">Digit %1$d entered</string>
     <string name="pin_gate_dot_empty_cd">Digit %1$d empty</string>

@@ -164,6 +164,16 @@ class MigrationAndExportRobolectricTest {
         }
         assertEquals(30, allImageKeys.size)
         assertTrue("Expected 911 emergency notes on critical cards", emergencyCount >= 5)
+        val chemCourse = courses.first { it.id == "chemical_safety" }
+        assertTrue(chemCourse.isDraft)
+        assertTrue(
+            "chemical_safety must include 911 note in Spanish",
+            chemCourse.cards.any { it.emergencyNote?.es?.contains("911") == true },
+        )
+        assertTrue(
+            "chemical_safety must include 911 note in English",
+            chemCourse.cards.any { it.emergencyNote?.en?.contains("911") == true },
+        )
     }
 
     @Test

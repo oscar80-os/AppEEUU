@@ -58,6 +58,8 @@ object TrainingLogic {
         workerId: Long,
         sessions: List<SessionWithParticipants>,
         courses: List<Course>,
+        reminderDays: Int = 0,
+        nowMillis: Long = System.currentTimeMillis(),
     ): WorkerProgressSummary {
         val approvedByCourse = mutableMapOf<String, Long>()
         var lastAnyMillis = 0L
@@ -72,9 +74,19 @@ object TrainingLogic {
         }
         val approvedCourses = courses.filter { approvedByCourse.containsKey(it.id) }
         val pendingCourses = courses.filterNot { approvedByCourse.containsKey(it.id) }
+        val dueCourses = if (reminderDays > 0) {
+            val thresholdMs = reminderDays.toLong() * 24L * 60L * 60L * 1000L
+            approvedCourses.filter { c ->
+                val lastPassed = approvedByCourse[c.id] ?: 0L
+                lastPassed > 0L && (nowMillis - lastPassed) >= thresholdMs
+            }
+        } else {
+            emptyList()
+        }
         return WorkerProgressSummary(
             approvedCourses = approvedCourses,
             pendingCourses = pendingCourses,
+            dueForReviewCourses = dueCourses,
             lastCompletedAtMillis = approvedByCourse.values.maxOrNull() ?: lastAnyMillis,
         )
     }
@@ -87,6 +99,25 @@ object TrainingLogic {
         if (courses.isEmpty() || activeWorkers.isEmpty()) return 0
         return activeWorkers.count { worker ->
             workerCourseSummary(worker.id, sessions, courses).pendingCourses.isNotEmpty()
+        }
+    }
+
+    fun countWorkersDueForReview(
+        activeWorkers: List<WorkerEntity>,
+        sessions: List<SessionWithParticipants>,
+        courses: List<Course>,
+        reminderDays: Int,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): Int {
+        if (reminderDays <= 0 || courses.isEmpty() || activeWorkers.isEmpty()) return 0
+        return activeWorkers.count { worker ->
+            workerCourseSummary(
+                workerId = worker.id,
+                sessions = sessions,
+                courses = courses,
+                reminderDays = reminderDays,
+                nowMillis = nowMillis,
+            ).dueForReviewCourses.isNotEmpty()
         }
     }
 
@@ -105,5 +136,6 @@ object TrainingLogic {
 data class WorkerProgressSummary(
     val approvedCourses: List<Course>,
     val pendingCourses: List<Course>,
+    val dueForReviewCourses: List<Course> = emptyList(),
     val lastCompletedAtMillis: Long,
 )

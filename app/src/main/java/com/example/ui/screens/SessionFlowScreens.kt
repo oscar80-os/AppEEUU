@@ -51,8 +51,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,7 +96,12 @@ fun SessionSetupScreen(
     onBack: () -> Unit,
 ) {
     var jobSite by rememberSaveable { mutableStateOf("") }
-    val selectedIds = remember { mutableStateListOf<Long>() }
+    val selectedIds = rememberSaveable(
+        saver = listSaver(
+            save = { stateList -> stateList.toList() },
+            restore = { saved -> saved.toMutableStateList() },
+        ),
+    ) { mutableStateListOf<Long>() }
     var showAddWorkerDialog by remember { mutableStateOf(false) }
     var showError by remember { mutableStateOf(false) }
 
@@ -345,11 +353,48 @@ fun IndividualSignatureScreen(
     onSaveSignature: (Bitmap, onError: () -> Unit) -> Unit,
     onBack: () -> Unit,
 ) {
-    val strokes = remember { mutableStateListOf<SignatureStroke>() }
-    var canvasWidth by remember { mutableFloatStateOf(800f) }
-    var canvasHeight by remember { mutableFloatStateOf(400f) }
+    // Normalized [0..1] strokes persist cleanly across portrait <-> landscape rotation
+    val normalizedStrokes = rememberSaveable(
+        worker.workerId,
+        saver = listSaver(
+            save = { stateList ->
+                stateList.map { stroke ->
+                    FloatArray(stroke.points.size * 2).also { arr ->
+                        stroke.points.forEachIndexed { idx, pt ->
+                            arr[idx * 2] = pt.x
+                            arr[idx * 2 + 1] = pt.y
+                        }
+                    }
+                }
+            },
+            restore = { saved ->
+                saved.map { arr ->
+                    val pts = buildList(arr.size / 2) {
+                        var i = 0
+                        while (i + 1 < arr.size) {
+                            add(Offset(arr[i], arr[i + 1]))
+                            i += 2
+                        }
+                    }
+                    SignatureStroke(pts)
+                }.toMutableStateList()
+            },
+        ),
+    ) { mutableStateListOf<SignatureStroke>() }
+    var canvasWidth by rememberSaveable { mutableFloatStateOf(800f) }
+    var canvasHeight by rememberSaveable { mutableFloatStateOf(400f) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+
+    val displayStrokes = remember(normalizedStrokes.toList(), canvasWidth, canvasHeight) {
+        normalizedStrokes.map { stroke ->
+            SignatureStroke(
+                stroke.points.map { pt ->
+                    Offset(pt.x * canvasWidth, pt.y * canvasHeight)
+                },
+            )
+        }
+    }
 
     val noSigError = stringResource(R.string.attendance_error_no_signature)
     val genericError = stringResource(R.string.error_generic)
@@ -420,16 +465,28 @@ fun IndividualSignatureScreen(
                 }
 
                 SignaturePad(
-                    strokes = strokes,
+                    strokes = displayStrokes,
                     onStrokeStart = { start ->
-                        strokes.add(SignatureStroke(listOf(start)))
+                        val safeW = if (canvasWidth > 1f) canvasWidth else 800f
+                        val safeH = if (canvasHeight > 1f) canvasHeight else 400f
+                        val norm = Offset(
+                            (start.x / safeW).coerceIn(0f, 1f),
+                            (start.y / safeH).coerceIn(0f, 1f),
+                        )
+                        normalizedStrokes.add(SignatureStroke(listOf(norm)))
                         errorMsg = null
                     },
                     onStrokeMove = { pt ->
-                        val lastIdx = strokes.lastIndex
+                        val lastIdx = normalizedStrokes.lastIndex
                         if (lastIdx >= 0) {
-                            val current = strokes[lastIdx]
-                            strokes[lastIdx] = current.copy(points = current.points + pt)
+                            val safeW = if (canvasWidth > 1f) canvasWidth else 800f
+                            val safeH = if (canvasHeight > 1f) canvasHeight else 400f
+                            val norm = Offset(
+                                (pt.x / safeW).coerceIn(0f, 1f),
+                                (pt.y / safeH).coerceIn(0f, 1f),
+                            )
+                            val current = normalizedStrokes[lastIdx]
+                            normalizedStrokes[lastIdx] = current.copy(points = current.points + norm)
                         }
                     },
                     onSizeChanged = { w, h ->
@@ -441,8 +498,8 @@ fun IndividualSignatureScreen(
                 SecondaryOutlinedButton(
                     text = stringResource(R.string.attendance_signature_clear),
                     icon = Icons.Rounded.Clear,
-                    enabled = strokes.isNotEmpty(),
-                    onClick = { strokes.clear() },
+                    enabled = normalizedStrokes.isNotEmpty(),
+                    onClick = { normalizedStrokes.clear() },
                     testTag = "signature_clear_button",
                 )
 
@@ -457,12 +514,12 @@ fun IndividualSignatureScreen(
                     icon = Icons.Rounded.CheckCircle,
                     enabled = !isSaving,
                     onClick = {
-                        if (strokes.isEmpty()) {
+                        if (normalizedStrokes.isEmpty()) {
                             errorMsg = noSigError
                         } else {
                             isSaving = true
                             val bmp = renderSignatureBitmap(
-                                strokes = strokes.toList(),
+                                strokes = displayStrokes,
                                 canvasWidth = canvasWidth,
                                 canvasHeight = canvasHeight,
                             )

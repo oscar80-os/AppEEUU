@@ -6,6 +6,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import android.net.Uri
+import com.example.ObraSeguraApp
 import com.example.data.ObraSeguraRepository
 import com.example.data.ParticipantDraftInput
 import com.example.data.local.SessionWithParticipants
@@ -14,6 +16,8 @@ import com.example.data.model.AppSettings
 import com.example.data.model.Course
 import com.example.data.model.FontSizeOption
 import com.example.data.model.ParticipantStatus
+import com.example.util.BackupHelper
+import com.example.util.BackupInspection
 import com.example.util.TrainingLogic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +25,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -62,6 +67,27 @@ data class ActiveSessionDraft(
     val allFinished: Boolean
         get() = participants.isNotEmpty() && participants.all { it.finished }
 }
+
+sealed interface BackupStatus {
+    data class Created(
+        val workerCount: Int,
+        val sessionCount: Int,
+        val signatureCount: Int,
+    ) : BackupStatus
+
+    data object CreateFailed : BackupStatus
+    data object Restored : BackupStatus
+    data object InvalidOrFailed : BackupStatus
+}
+
+data class BackupUiState(
+    val pendingCreateUri: Uri? = null,
+    val pendingRestoreUri: Uri? = null,
+    val pendingInspection: BackupInspection? = null,
+    val busy: Boolean = false,
+    val status: BackupStatus? = null,
+    val isError: Boolean = false,
+)
 
 class ObraSeguraViewModel(
     application: Application,
@@ -112,6 +138,19 @@ class ObraSeguraViewModel(
 
     private val _pendingOneTimeRecoveryCode = MutableStateFlow<String?>(null)
     val pendingOneTimeRecoveryCode: StateFlow<String?> = _pendingOneTimeRecoveryCode.asStateFlow()
+
+    private val _isVerifyingPin = MutableStateFlow(false)
+    val isVerifyingPin: StateFlow<Boolean> = _isVerifyingPin.asStateFlow()
+
+    private val _backupUiState = MutableStateFlow(BackupUiState())
+    val backupUiState: StateFlow<BackupUiState> = _backupUiState.asStateFlow()
+
+    // Max 2-minute grace window so opening SAF file picker does not unmount Settings / lock PIN area.
+    private var backupPickerGraceUntilMillis: Long = 0L
+
+    companion object {
+        const val BACKUP_PICKER_GRACE_MS = 120_000L
+    }
 
     init {
         loadCourses()
@@ -406,29 +445,193 @@ class ObraSeguraViewModel(
         viewModelScope.launch { repository.markBackupCompleted() }
     }
 
-    fun verifyPinOnly(candidatePin: String): Boolean =
-        repository.verifyPin(candidatePin, settings.value)
+    fun beginExternalFilePicker() {
+        backupPickerGraceUntilMillis = System.currentTimeMillis() + BACKUP_PICKER_GRACE_MS
+    }
 
-    fun verifyAndUnlockPin(candidatePin: String): Boolean {
-        val current = settings.value
-        if (System.currentTimeMillis() < current.pinLockoutUntilMillis) return false
-        val ok = repository.verifyPin(candidatePin, current)
-        if (ok) {
-            viewModelScope.launch { repository.clearPinFailures() }
-            if (!current.hasLegacyPin) {
-                _supervisorUnlocked.value = true
-            }
-        } else {
-            viewModelScope.launch { repository.recordFailedPinAttempt(current.pinFailedAttempts) }
+    fun onAppStopped() {
+        val grace = backupPickerGraceUntilMillis
+        if (grace == 0L || System.currentTimeMillis() > grace) {
+            backupPickerGraceUntilMillis = 0L
+            lockSupervisorArea()
         }
-        return ok
+    }
+
+    fun onAppStarted() {
+        val grace = backupPickerGraceUntilMillis
+        if (grace > 0L && System.currentTimeMillis() > grace) {
+            backupPickerGraceUntilMillis = 0L
+            lockSupervisorArea()
+        }
+    }
+
+    fun onCreateBackupFileSelected(uri: Uri?) {
+        val expired = backupPickerGraceUntilMillis > 0L &&
+            System.currentTimeMillis() > backupPickerGraceUntilMillis
+        backupPickerGraceUntilMillis = 0L
+        if (expired) {
+            lockSupervisorArea()
+            return
+        }
+        if (uri != null) {
+            _backupUiState.update {
+                it.copy(pendingCreateUri = uri, status = null, isError = false)
+            }
+        }
+    }
+
+    fun onRestoreBackupFileSelected(uri: Uri?) {
+        val expired = backupPickerGraceUntilMillis > 0L &&
+            System.currentTimeMillis() > backupPickerGraceUntilMillis
+        backupPickerGraceUntilMillis = 0L
+        if (expired) {
+            lockSupervisorArea()
+            return
+        }
+        if (uri != null) {
+            _backupUiState.update {
+                it.copy(pendingRestoreUri = uri, status = null, isError = false)
+            }
+        }
+    }
+
+    fun cancelPendingBackupDialog() {
+        _backupUiState.update {
+            it.copy(pendingCreateUri = null, pendingRestoreUri = null)
+        }
+    }
+
+    fun cancelPendingRestoreConfirm() {
+        val inspection = _backupUiState.value.pendingInspection
+        inspection?.dispose()
+        _backupUiState.update { it.copy(pendingInspection = null) }
+    }
+
+    fun executeCreateBackup(password: String) {
+        val destUri = _backupUiState.value.pendingCreateUri ?: return
+        if (_backupUiState.value.busy) return
+        _backupUiState.update {
+            it.copy(pendingCreateUri = null, busy = true, status = null, isError = false)
+        }
+        viewModelScope.launch {
+            BackupHelper.createEncryptedBackup(getApplication(), destUri, password)
+                .onSuccess { summary ->
+                    repository.markBackupCompleted()
+                    _backupUiState.update {
+                        it.copy(
+                            busy = false,
+                            isError = false,
+                            status = BackupStatus.Created(
+                                workerCount = summary.workerCount,
+                                sessionCount = summary.sessionCount,
+                                signatureCount = summary.signatureCount,
+                            ),
+                        )
+                    }
+                }
+                .onFailure {
+                    _backupUiState.update {
+                        it.copy(
+                            busy = false,
+                            isError = true,
+                            status = BackupStatus.CreateFailed,
+                        )
+                    }
+                }
+        }
+    }
+
+    fun inspectSelectedBackup(password: String) {
+        val srcUri = _backupUiState.value.pendingRestoreUri ?: return
+        if (_backupUiState.value.busy) return
+        _backupUiState.value.pendingInspection?.dispose()
+        _backupUiState.update {
+            it.copy(
+                pendingRestoreUri = null,
+                pendingInspection = null,
+                busy = true,
+                status = null,
+                isError = false,
+            )
+        }
+        viewModelScope.launch {
+            BackupHelper.inspectBackupFromUri(getApplication(), srcUri, password)
+                .onSuccess { inspection ->
+                    _backupUiState.update {
+                        it.copy(busy = false, pendingInspection = inspection, isError = false)
+                    }
+                }
+                .onFailure {
+                    _backupUiState.update {
+                        it.copy(
+                            busy = false,
+                            isError = true,
+                            status = BackupStatus.InvalidOrFailed,
+                        )
+                    }
+                }
+        }
+    }
+
+    fun confirmStagedRestore(onRestartReady: () -> Unit) {
+        val inspection = _backupUiState.value.pendingInspection ?: return
+        if (_backupUiState.value.busy) return
+        _backupUiState.update {
+            it.copy(pendingInspection = null, busy = true, status = null, isError = false)
+        }
+        viewModelScope.launch {
+            BackupHelper.commitStagedRestore(getApplication(), inspection)
+                .onSuccess {
+                    (getApplication() as? ObraSeguraApp)?.rebuildContainer()
+                    _backupUiState.update {
+                        it.copy(busy = false, isError = false, status = BackupStatus.Restored)
+                    }
+                    onRestartReady()
+                }
+                .onFailure {
+                    _backupUiState.update {
+                        it.copy(busy = false, isError = true, status = BackupStatus.InvalidOrFailed)
+                    }
+                }
+        }
+    }
+
+    fun verifyAndUnlockPin(candidatePin: String, onResult: (Boolean) -> Unit) {
+        val current = settings.value
+        if (_isVerifyingPin.value || System.currentTimeMillis() < current.pinLockoutUntilMillis) {
+            onResult(false)
+            return
+        }
+        _isVerifyingPin.value = true
+        viewModelScope.launch {
+            try {
+                val ok = repository.verifyPin(candidatePin, current)
+                if (ok) {
+                    repository.clearPinFailures()
+                    if (!current.hasLegacyPin) {
+                        _supervisorUnlocked.value = true
+                    }
+                } else {
+                    repository.recordFailedPinAttempt(current.pinFailedAttempts)
+                }
+                onResult(ok)
+            } finally {
+                _isVerifyingPin.value = false
+            }
+        }
     }
 
     fun upgradeLegacyPin(newPin: String, onRecoveryGenerated: (String) -> Unit) {
+        if (_isVerifyingPin.value) return
+        _isVerifyingPin.value = true
         viewModelScope.launch {
-            val code = repository.updateSupervisorPinWithRecovery(newPin)
-            _supervisorUnlocked.value = true
-            onRecoveryGenerated(code)
+            try {
+                val code = repository.updateSupervisorPinWithRecovery(newPin)
+                _supervisorUnlocked.value = true
+                onRecoveryGenerated(code)
+            } finally {
+                _isVerifyingPin.value = false
+            }
         }
     }
 
@@ -437,13 +640,19 @@ class ObraSeguraViewModel(
         newPin: String,
         onResult: (recoveryCode: String?) -> Unit,
     ) {
-        if (!repository.verifyPin(currentPin, settings.value)) {
-            onResult(null)
-            return
-        }
+        if (_isVerifyingPin.value) return
+        _isVerifyingPin.value = true
         viewModelScope.launch {
-            val code = repository.updateSupervisorPinWithRecovery(newPin)
-            onResult(code)
+            try {
+                if (!repository.verifyPin(currentPin, settings.value)) {
+                    onResult(null)
+                    return@launch
+                }
+                val code = repository.updateSupervisorPinWithRecovery(newPin)
+                onResult(code)
+            } finally {
+                _isVerifyingPin.value = false
+            }
         }
     }
 
@@ -452,19 +661,30 @@ class ObraSeguraViewModel(
         newPin: String,
         onResult: (newRecoveryCode: String?) -> Unit,
     ) {
-        if (!repository.verifyRecoveryCode(code, settings.value)) {
-            onResult(null)
-            return
-        }
+        if (_isVerifyingPin.value) return
+        _isVerifyingPin.value = true
         viewModelScope.launch {
-            val nextRecovery = repository.updateSupervisorPinWithRecovery(newPin)
-            _supervisorUnlocked.value = true
-            onResult(nextRecovery)
+            try {
+                if (!repository.verifyRecoveryCode(code, settings.value)) {
+                    onResult(null)
+                    return@launch
+                }
+                val nextRecovery = repository.updateSupervisorPinWithRecovery(newPin)
+                _supervisorUnlocked.value = true
+                onResult(nextRecovery)
+            } finally {
+                _isVerifyingPin.value = false
+            }
         }
     }
 
     fun lockSupervisorArea() {
         _supervisorUnlocked.value = false
+    }
+
+    override fun onCleared() {
+        _backupUiState.value.pendingInspection?.dispose()
+        super.onCleared()
     }
 
     fun addWorker(fullName: String, trade: String, onAdded: (Long) -> Unit = {}) {
@@ -483,16 +703,22 @@ class ObraSeguraViewModel(
     }
 
     fun eraseAllDataWithPin(currentPin: String, onResult: (Boolean) -> Unit) {
-        if (!repository.verifyPin(currentPin, settings.value)) {
-            onResult(false)
-            return
-        }
+        if (_isVerifyingPin.value) return
+        _isVerifyingPin.value = true
         viewModelScope.launch {
-            val lang = settings.value.languageCode
-            repository.eraseAllData(lang)
-            clearSessionDraft()
-            _supervisorUnlocked.value = false
-            onResult(true)
+            try {
+                if (!repository.verifyPin(currentPin, settings.value)) {
+                    onResult(false)
+                    return@launch
+                }
+                val lang = settings.value.languageCode
+                repository.eraseAllData(lang)
+                clearSessionDraft()
+                _supervisorUnlocked.value = false
+                onResult(true)
+            } finally {
+                _isVerifyingPin.value = false
+            }
         }
     }
 

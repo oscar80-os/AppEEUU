@@ -149,10 +149,10 @@ class ObraSeguraRepository(
     suspend fun markBackupCompleted(timestampMillis: Long = System.currentTimeMillis()) =
         preferences.markBackupCompleted(timestampMillis)
 
-    fun verifyPin(candidate: String, settings: AppSettings): Boolean =
+    suspend fun verifyPin(candidate: String, settings: AppSettings): Boolean =
         preferences.verifyPin(candidate, settings)
 
-    fun verifyRecoveryCode(candidate: String, settings: AppSettings): Boolean =
+    suspend fun verifyRecoveryCode(candidate: String, settings: AppSettings): Boolean =
         preferences.verifyRecoveryCode(candidate, settings)
 
     suspend fun recordFailedPinAttempt(currentAttempts: Int): Pair<Int, Long> =

@@ -71,14 +71,14 @@ import com.example.ObraSeguraApp
 import com.example.R
 import com.example.data.model.AppSettings
 import com.example.data.model.FontSizeOption
+import com.example.ui.BackupStatus
+import com.example.ui.BackupUiState
 import com.example.ui.components.LegalDisclaimerCard
 import com.example.ui.components.PrimaryNavyButton
 import com.example.ui.components.RecoveryCodeOnceDialog
 import com.example.ui.components.SecondaryOutlinedButton
 import com.example.ui.theme.ObraSeguraTokens
-import com.example.util.BackupHelper
 import com.example.util.LocaleHelper
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -86,17 +86,25 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    backupUiState: BackupUiState,
+    isVerifyingPin: Boolean,
     onLanguageChange: (String) -> Unit,
     onCompanyDetailsChange: (companyName: String, supervisorName: String) -> Unit,
     onFontSizeChange: (FontSizeOption) -> Unit,
     onReminderDaysChange: (Int) -> Unit,
     onChangePinWithVerification: (currentPin: String, newPin: String, onResult: (String?) -> Unit) -> Unit,
-    onBackupCompleted: () -> Unit,
+    onBeforeLaunchFilePicker: () -> Unit,
+    onCreateBackupFileSelected: (Uri?) -> Unit,
+    onRestoreBackupFileSelected: (Uri?) -> Unit,
+    onCancelPendingBackupDialog: () -> Unit,
+    onCancelPendingRestoreConfirm: () -> Unit,
+    onExecuteCreateBackup: (password: String) -> Unit,
+    onInspectSelectedBackup: (password: String) -> Unit,
+    onConfirmStagedRestore: (onRestartReady: () -> Unit) -> Unit,
     onEraseAllDataWithPin: (currentPin: String, onResult: (Boolean) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var companyInput by remember { mutableStateOf(settings.companyName) }
     var supervisorInput by remember { mutableStateOf(settings.supervisorName) }
@@ -107,38 +115,20 @@ fun SettingsScreen(
     var newRecoveryCode by remember { mutableStateOf<String?>(null) }
 
     var showEraseDialog by remember { mutableStateOf(false) }
-
-    // Encrypted backup & restore state
-    var pendingCreateUri by remember { mutableStateOf<Uri?>(null) }
-    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
-    var validatedRestoreZip by remember { mutableStateOf<ByteArray?>(null) }
-    var backupBusy by remember { mutableStateOf(false) }
-    var backupStatusMsg by remember { mutableStateOf<String?>(null) }
-    var backupStatusIsError by remember { mutableStateOf(false) }
-
     var privacyPlaceholderMsg by remember { mutableStateOf(false) }
 
-    val backupCreatedText = stringResource(R.string.settings_backup_created)
-    val backupRestoredText = stringResource(R.string.settings_backup_restored)
-    val backupInvalidText = stringResource(R.string.settings_backup_invalid)
     val privacyUrl = stringResource(R.string.settings_privacy_url)
 
     val createBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri ->
-        if (uri != null) {
-            pendingCreateUri = uri
-            backupStatusMsg = null
-        }
+        onCreateBackupFileSelected(uri)
     }
 
     val openBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) {
-            pendingRestoreUri = uri
-            backupStatusMsg = null
-        }
+        onRestoreBackupFileSelected(uri)
     }
 
     LaunchedEffect(settings.companyName, settings.supervisorName) {
@@ -390,8 +380,9 @@ fun SettingsScreen(
                 PrimaryNavyButton(
                     text = stringResource(R.string.settings_backup_create),
                     icon = Icons.Rounded.Backup,
-                    enabled = !backupBusy,
+                    enabled = !backupUiState.busy,
                     onClick = {
+                        onBeforeLaunchFilePicker()
                         val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                         createBackupLauncher.launch("obra_segura_respaldo_$stamp.obraseg")
                     },
@@ -400,13 +391,14 @@ fun SettingsScreen(
                 SecondaryOutlinedButton(
                     text = stringResource(R.string.settings_backup_restore),
                     icon = Icons.Rounded.Restore,
-                    enabled = !backupBusy,
+                    enabled = !backupUiState.busy,
                     onClick = {
+                        onBeforeLaunchFilePicker()
                         openBackupLauncher.launch(arrayOf("application/octet-stream", "*/*"))
                     },
                     testTag = "settings_backup_restore_button",
                 )
-                if (backupBusy) {
+                if (backupUiState.busy) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -418,11 +410,22 @@ fun SettingsScreen(
                         )
                     }
                 }
-                backupStatusMsg?.let { msg ->
+                backupUiState.status?.let { status ->
+                    val msg = when (status) {
+                        is BackupStatus.Created -> stringResource(
+                            R.string.settings_backup_created,
+                            status.workerCount,
+                            status.sessionCount,
+                            status.signatureCount,
+                        )
+                        BackupStatus.CreateFailed -> stringResource(R.string.settings_backup_create_failed)
+                        BackupStatus.Restored -> stringResource(R.string.settings_backup_restored)
+                        BackupStatus.InvalidOrFailed -> stringResource(R.string.settings_backup_invalid)
+                    }
                     Text(
                         text = msg,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (backupStatusIsError) MaterialTheme.colorScheme.error else ObraSeguraTokens.colors.success,
+                        color = if (backupUiState.isError) MaterialTheme.colorScheme.error else ObraSeguraTokens.colors.success,
                     )
                 }
             }
@@ -539,7 +542,8 @@ fun SettingsScreen(
 
     if (showPinDialog) {
         ChangePinDialog(
-            onDismiss = { showPinDialog = false },
+            isVerifying = isVerifyingPin,
+            onDismiss = { if (!isVerifyingPin) showPinDialog = false },
             onSubmit = { currentPin, newPin, onError ->
                 onChangePinWithVerification(currentPin, newPin) { code ->
                     if (code == null) {
@@ -561,81 +565,46 @@ fun SettingsScreen(
         )
     }
 
-    pendingCreateUri?.let { destUri ->
+    if (backupUiState.pendingCreateUri != null) {
         BackupPasswordDialog(
             title = stringResource(R.string.settings_backup_create),
-            onDismiss = { pendingCreateUri = null },
-            onConfirm = { password ->
-                pendingCreateUri = null
-                backupBusy = true
-                backupStatusMsg = null
-                scope.launch {
-                    BackupHelper.createEncryptedBackup(context, destUri, password)
-                        .onSuccess {
-                            onBackupCompleted()
-                            backupStatusIsError = false
-                            backupStatusMsg = backupCreatedText
-                        }
-                        .onFailure {
-                            backupStatusIsError = true
-                            backupStatusMsg = backupInvalidText
-                        }
-                    backupBusy = false
-                }
-            },
+            onDismiss = onCancelPendingBackupDialog,
+            onConfirm = onExecuteCreateBackup,
         )
     }
 
-    pendingRestoreUri?.let { srcUri ->
+    if (backupUiState.pendingRestoreUri != null) {
         BackupPasswordDialog(
             title = stringResource(R.string.settings_backup_restore),
-            onDismiss = { pendingRestoreUri = null },
-            onConfirm = { password ->
-                pendingRestoreUri = null
-                backupBusy = true
-                backupStatusMsg = null
-                scope.launch {
-                    BackupHelper.validateBackup(context, srcUri, password)
-                        .onSuccess { zipBytes ->
-                            validatedRestoreZip = zipBytes
-                        }
-                        .onFailure {
-                            backupStatusIsError = true
-                            backupStatusMsg = backupInvalidText
-                        }
-                    backupBusy = false
-                }
-            },
+            onDismiss = onCancelPendingBackupDialog,
+            onConfirm = onInspectSelectedBackup,
         )
     }
 
-    validatedRestoreZip?.let { zipBytes ->
+    backupUiState.pendingInspection?.let { inspection ->
         AlertDialog(
-            onDismissRequest = { validatedRestoreZip = null },
+            onDismissRequest = onCancelPendingRestoreConfirm,
             title = { Text(stringResource(R.string.settings_backup_restore_confirm_title)) },
-            text = { Text(stringResource(R.string.settings_backup_restore_confirm_body)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.settings_backup_restore_confirm_body,
+                        inspection.workerCount,
+                        inspection.sessionCount,
+                        inspection.signatureCount,
+                    ),
+                )
+            },
             confirmButton = {
                 TextButton(
+                    enabled = !backupUiState.busy,
                     onClick = {
-                        validatedRestoreZip = null
-                        backupBusy = true
-                        scope.launch {
-                            BackupHelper.restoreFromValidatedZip(context, zipBytes)
-                                .onSuccess {
-                                    backupStatusIsError = false
-                                    backupStatusMsg = backupRestoredText
-                                    (context.applicationContext as? ObraSeguraApp)?.rebuildContainer()
-                                    val restartIntent = Intent(context, MainActivity::class.java).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                    }
-                                    context.startActivity(restartIntent)
-                                    (context as? Activity)?.finish()
-                                }
-                                .onFailure {
-                                    backupStatusIsError = true
-                                    backupStatusMsg = backupInvalidText
-                                }
-                            backupBusy = false
+                        onConfirmStagedRestore {
+                            val restartIntent = Intent(context, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                            }
+                            context.startActivity(restartIntent)
+                            (context as? Activity)?.finish()
                         }
                     },
                     modifier = Modifier.heightIn(min = 56.dp),
@@ -648,7 +617,8 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { validatedRestoreZip = null },
+                    enabled = !backupUiState.busy,
+                    onClick = onCancelPendingRestoreConfirm,
                     modifier = Modifier.heightIn(min = 56.dp),
                 ) {
                     Text(stringResource(R.string.action_cancel))
@@ -659,7 +629,8 @@ fun SettingsScreen(
 
     if (showEraseDialog) {
         EraseAllDataPinDialog(
-            onDismiss = { showEraseDialog = false },
+            isVerifying = isVerifyingPin,
+            onDismiss = { if (!isVerifyingPin) showEraseDialog = false },
             onConfirmPin = { pin, onWrongPin ->
                 onEraseAllDataWithPin(pin) { ok ->
                     if (ok) {
@@ -714,6 +685,7 @@ private fun SettingsCard(
 
 @Composable
 private fun ChangePinDialog(
+    isVerifying: Boolean,
     onDismiss: () -> Unit,
     onSubmit: (currentPin: String, newPin: String, onWrongCurrent: () -> Unit) -> Unit,
 ) {
@@ -784,6 +756,7 @@ private fun ChangePinDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = !isVerifying,
                 onClick = {
                     when {
                         currentPin.length < 4 -> errorText = wrongCurrentErr
@@ -795,13 +768,14 @@ private fun ChangePinDialog(
                 modifier = Modifier.heightIn(min = 56.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.action_save),
+                    text = stringResource(if (isVerifying) R.string.pin_gate_verifying else R.string.action_save),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
         },
         dismissButton = {
             TextButton(
+                enabled = !isVerifying,
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 56.dp),
             ) {
@@ -882,6 +856,7 @@ private fun BackupPasswordDialog(
 
 @Composable
 private fun EraseAllDataPinDialog(
+    isVerifying: Boolean,
     onDismiss: () -> Unit,
     onConfirmPin: (String, onWrongPin: () -> Unit) -> Unit,
 ) {
@@ -922,6 +897,7 @@ private fun EraseAllDataPinDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = !isVerifying,
                 onClick = {
                     if (currentPin.length < 4) {
                         errorText = wrongPinErr
@@ -934,7 +910,10 @@ private fun EraseAllDataPinDialog(
                     .testTag("settings_confirm_erase_button"),
             ) {
                 Text(
-                    text = stringResource(R.string.settings_delete_confirm_button),
+                    text = stringResource(
+                        if (isVerifying) R.string.pin_gate_verifying
+                        else R.string.settings_delete_confirm_button,
+                    ),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -942,6 +921,7 @@ private fun EraseAllDataPinDialog(
         },
         dismissButton = {
             TextButton(
+                enabled = !isVerifying,
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 56.dp),
             ) {

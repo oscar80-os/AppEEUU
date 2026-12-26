@@ -12,8 +12,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppSettings
 import com.example.data.model.FontSizeOption
 import com.example.util.SecurityCrypto
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 private val Context.obraSeguraDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "obra_segura_prefs",
@@ -35,6 +37,7 @@ class PreferencesRepository(private val context: Context) {
         val RECOVERY_CODE_HASH = stringPreferencesKey("recovery_code_hash")
         val RECOVERY_CODE_SALT = stringPreferencesKey("recovery_code_salt")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
+        val FIRST_SETUP_AT = longPreferencesKey("first_setup_at")
         val REMINDER_DAYS = intPreferencesKey("reminder_days")
     }
 
@@ -57,6 +60,7 @@ class PreferencesRepository(private val context: Context) {
             recoveryCodeHash = prefs[Keys.RECOVERY_CODE_HASH] ?: "",
             recoveryCodeSalt = prefs[Keys.RECOVERY_CODE_SALT] ?: "",
             lastBackupAtMillis = prefs[Keys.LAST_BACKUP_AT] ?: 0L,
+            firstSetupAtMillis = prefs[Keys.FIRST_SETUP_AT] ?: 0L,
             reminderDays = prefs[Keys.REMINDER_DAYS] ?: 0,
             isLoaded = true,
         )
@@ -88,8 +92,8 @@ class PreferencesRepository(private val context: Context) {
             prefs[Keys.PIN_LOCKOUT_UNTIL] = 0L
             prefs[Keys.RECOVERY_CODE_SALT] = recSalt
             prefs[Keys.RECOVERY_CODE_HASH] = recHash
-            if (prefs[Keys.LAST_BACKUP_AT] == null) {
-                prefs[Keys.LAST_BACKUP_AT] = System.currentTimeMillis()
+            if (prefs[Keys.FIRST_SETUP_AT] == null) {
+                prefs[Keys.FIRST_SETUP_AT] = System.currentTimeMillis()
             }
         }
         return recoveryCode
@@ -116,28 +120,30 @@ class PreferencesRepository(private val context: Context) {
         return recoveryCode
     }
 
-    fun verifyPin(candidatePin: String, settings: AppSettings): Boolean {
-        if (settings.supervisorPinHash.isBlank()) return true
-        return if (settings.pinVersion < 2 || settings.supervisorPinSalt.isBlank()) {
-            SecurityCrypto.hashLegacyPinSha256(candidatePin) == settings.supervisorPinHash
-        } else {
+    suspend fun verifyPin(candidatePin: String, settings: AppSettings): Boolean =
+        withContext(Dispatchers.Default) {
+            if (settings.supervisorPinHash.isBlank()) return@withContext true
+            if (settings.pinVersion < 2 || settings.supervisorPinSalt.isBlank()) {
+                SecurityCrypto.hashLegacyPinSha256(candidatePin) == settings.supervisorPinHash
+            } else {
+                SecurityCrypto.verifySecretPbkdf2(
+                    candidatePin,
+                    settings.supervisorPinSalt,
+                    settings.supervisorPinHash,
+                )
+            }
+        }
+
+    suspend fun verifyRecoveryCode(candidate: String, settings: AppSettings): Boolean =
+        withContext(Dispatchers.Default) {
+            val normalized = SecurityCrypto.normalizeRecoveryCode(candidate)
+            if (normalized.length < 8) return@withContext false
             SecurityCrypto.verifySecretPbkdf2(
-                candidatePin,
-                settings.supervisorPinSalt,
-                settings.supervisorPinHash,
+                normalized,
+                settings.recoveryCodeSalt,
+                settings.recoveryCodeHash,
             )
         }
-    }
-
-    fun verifyRecoveryCode(candidate: String, settings: AppSettings): Boolean {
-        val normalized = SecurityCrypto.normalizeRecoveryCode(candidate)
-        if (normalized.length < 8) return false
-        return SecurityCrypto.verifySecretPbkdf2(
-            normalized,
-            settings.recoveryCodeSalt,
-            settings.recoveryCodeHash,
-        )
-    }
 
     suspend fun recordFailedPinAttempt(currentAttempts: Int): Pair<Int, Long> {
         val next = currentAttempts + 1

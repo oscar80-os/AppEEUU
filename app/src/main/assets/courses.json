@@ -889,7 +889,11 @@
             "es": "Mezclar químicos de limpieza, como cloro con otros líquidos, puede liberar vapores muy dañinos. Use cada producto por separado según su etiqueta.",
             "en": "Mixing cleaning chemicals, such as bleach with other liquids, can create dangerous fumes. Use each product separately as directed."
           },
-          "imageKey": "ill_chem_2_no_mix"
+          "imageKey": "ill_chem_2_no_mix",
+          "emergencyNote": {
+            "es": "Llame al 911 si alguien tiene dificultad para respirar, se desmaya o pierde la conciencia. Lleve a la persona al aire fresco si es seguro hacerlo.",
+            "en": "Call 911 if someone has trouble breathing, faints, or loses consciousness. Move the person to fresh air if it is safe to do so."
+          }
         },
         {
           "title": {
@@ -922,7 +926,11 @@
             "es": "Pregunte al supervisor dónde están las hojas de información de los productos y el lugar para lavarse ojos o manos si ocurre una salpicadura.",
             "en": "Ask your supervisor where product safety sheets are kept and where to wash eyes or hands if a splash happens."
           },
-          "imageKey": "ill_chem_5_wash"
+          "imageKey": "ill_chem_5_wash",
+          "emergencyNote": {
+            "es": "Llame al 911 si alguien tiene dificultad para respirar, se desmaya o pierde la conciencia.",
+            "en": "Call 911 if someone has trouble breathing, faints, or loses consciousness."
+          }
         },
         {
           "title": {

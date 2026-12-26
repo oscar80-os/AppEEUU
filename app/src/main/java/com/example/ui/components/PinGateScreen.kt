@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -57,7 +58,8 @@ fun PinGateScreen(
     expectedLength: Int,
     isLegacyPin: Boolean,
     lockoutUntilMillis: Long,
-    onVerifyPin: (String) -> Boolean,
+    isVerifying: Boolean = false,
+    onVerifyPin: (String, onResult: (Boolean) -> Unit) -> Unit,
     onUpgradeLegacyPin: (newPin: String, onRecoveryGenerated: (String) -> Unit) -> Unit,
     onRecoverWithCode: (code: String, newPin: String, onResult: (String?) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
@@ -82,19 +84,20 @@ fun PinGateScreen(
     }
 
     fun appendDigit(digit: String) {
-        if (isLocked) return
+        if (isLocked || isVerifying) return
         if (entered.length < expectedLength) {
             showError = false
             val next = entered + digit
             entered = next
             if (next.length == expectedLength) {
-                val ok = onVerifyPin(next)
-                if (!ok) {
-                    showError = true
-                    entered = ""
-                } else if (isLegacyPin) {
-                    entered = ""
-                    showLegacyUpgradeDialog = true
+                onVerifyPin(next) { ok ->
+                    if (!ok) {
+                        showError = true
+                        entered = ""
+                    } else if (isLegacyPin) {
+                        entered = ""
+                        showLegacyUpgradeDialog = true
+                    }
                 }
             }
         }
@@ -185,6 +188,18 @@ fun PinGateScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             when {
+                isVerifying -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.testTag("pin_verifying_indicator"),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = stringResource(R.string.pin_gate_verifying),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 isLocked -> Text(
                     text = stringResource(R.string.pin_gate_locked, remainingSeconds),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
@@ -223,9 +238,9 @@ fun PinGateScreen(
                                 "" -> Spacer(modifier = Modifier.weight(1f).height(62.dp))
                                 "back" -> Surface(
                                     onClick = {
-                                        if (entered.isNotEmpty()) entered = entered.dropLast(1)
+                                        if (entered.isNotEmpty() && !isVerifying) entered = entered.dropLast(1)
                                     },
-                                    enabled = !isLocked,
+                                    enabled = !isLocked && !isVerifying,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(62.dp)
@@ -244,7 +259,7 @@ fun PinGateScreen(
                                 }
                                 else -> Surface(
                                     onClick = { appendDigit(key) },
-                                    enabled = !isLocked,
+                                    enabled = !isLocked && !isVerifying,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(62.dp)
@@ -271,6 +286,7 @@ fun PinGateScreen(
                 Spacer(modifier = Modifier.height(14.dp))
                 TextButton(
                     onClick = { showRecoveryDialog = true },
+                    enabled = !isVerifying,
                     modifier = Modifier.height(56.dp),
                 ) {
                     Text(
@@ -316,6 +332,7 @@ fun PinGateScreen(
             },
             confirmButton = {
                 TextButton(
+                    enabled = !isVerifying,
                     onClick = {
                         when {
                             newPin.length != 6 -> err = lenErr
@@ -326,7 +343,7 @@ fun PinGateScreen(
                             }
                         }
                     },
-                ) { Text(stringResource(R.string.action_save)) }
+                ) { Text(stringResource(if (isVerifying) R.string.pin_gate_verifying else R.string.action_save)) }
             },
         )
     }
@@ -363,6 +380,7 @@ fun PinGateScreen(
             },
             confirmButton = {
                 TextButton(
+                    enabled = !isVerifying,
                     onClick = {
                         if (newPin.length != 6) {
                             err = lenErr
@@ -377,10 +395,13 @@ fun PinGateScreen(
                             }
                         }
                     },
-                ) { Text(stringResource(R.string.action_save)) }
+                ) { Text(stringResource(if (isVerifying) R.string.pin_gate_verifying else R.string.action_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showRecoveryDialog = false }) {
+                TextButton(
+                    enabled = !isVerifying,
+                    onClick = { showRecoveryDialog = false },
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,11 +31,14 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -149,13 +153,17 @@ fun ObraSeguraRoot(
     val lastSavedSession by viewModel.lastSavedSession.collectAsStateWithLifecycle()
     val supervisorUnlocked by viewModel.supervisorUnlocked.collectAsStateWithLifecycle()
     val pendingRecoveryCode by viewModel.pendingOneTimeRecoveryCode.collectAsStateWithLifecycle()
+    val isVerifyingPin by viewModel.isVerifyingPin.collectAsStateWithLifecycle()
+    val backupUiState by viewModel.backupUiState.collectAsStateWithLifecycle()
 
-    // Re-lock supervisor sections automatically when app leaves foreground
+    // Re-lock supervisor sections automatically when app leaves foreground (except active SAF picker grace window <= 2 min)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                viewModel.lockSupervisorArea()
+            when (event) {
+                Lifecycle.Event.ON_STOP -> viewModel.onAppStopped()
+                Lifecycle.Event.ON_START -> viewModel.onAppStarted()
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -202,6 +210,26 @@ fun ObraSeguraRoot(
 
     val workersWithPendingCount = remember(activeWorkers, sessions, loadedCourses) {
         TrainingLogic.countWorkersWithPendingCourses(activeWorkers, sessions, loadedCourses)
+    }
+
+    val dueForReviewWorkersCount = remember(activeWorkers, sessions, loadedCourses, settings.reminderDays) {
+        TrainingLogic.countWorkersDueForReview(
+            activeWorkers = activeWorkers,
+            sessions = sessions,
+            courses = loadedCourses,
+            reminderDays = settings.reminderDays,
+        )
+    }
+
+    val unfinishedDraft = sessionDraft?.takeIf { it.savedSessionId == null && it.participants.isNotEmpty() }
+    var pendingNewCourseId by remember { mutableStateOf<String?>(null) }
+
+    fun requestStartCourse(courseId: String) {
+        if (unfinishedDraft != null) {
+            pendingNewCourseId = courseId
+        } else {
+            navController.navigate(ObraRoutes.lesson(courseId))
+        }
     }
 
     fun navigateTopLevel(route: String) {
@@ -323,18 +351,18 @@ fun ObraSeguraRoot(
                             sessions = sessions,
                             completedCourseIdsCount = completedCourseIdsCount,
                             totalCoursesCount = loadedCourses.size.coerceAtLeast(1),
-                            activeDraft = sessionDraft?.takeIf { it.savedSessionId == null && it.participants.isNotEmpty() },
+                            reminderDays = settings.reminderDays,
+                            dueForReviewWorkersCount = dueForReviewWorkersCount,
+                            activeDraft = unfinishedDraft,
                             onResumeDraft = {
-                                val draft = sessionDraft
+                                val draft = unfinishedDraft
                                 if (draft != null) {
                                     val dest = if (draft.allFinished) ObraRoutes.SESSION_SUMMARY else ObraRoutes.HANDOFF
                                     navController.navigate(dest)
                                 }
                             },
                             onDiscardDraft = { viewModel.clearSessionDraft() },
-                            onStartDailyTalk = { courseId ->
-                                navController.navigate(ObraRoutes.lesson(courseId))
-                            },
+                            onStartDailyTalk = { courseId -> requestStartCourse(courseId) },
                             onOpenCourses = { navigateTopLevel(ObraRoutes.COURSES) },
                             onOpenTeam = { navigateTopLevel(ObraRoutes.TEAM) },
                             onOpenRecords = { navigateTopLevel(ObraRoutes.RECORDS) },
@@ -347,9 +375,7 @@ fun ObraSeguraRoot(
                             coursesState = coursesState,
                             sessions = sessions,
                             languageCode = settings.languageCode,
-                            onOpenCourse = { courseId ->
-                                navController.navigate(ObraRoutes.lesson(courseId))
-                            },
+                            onOpenCourse = { courseId -> requestStartCourse(courseId) },
                             onRetry = { viewModel.loadCourses(forceReload = true) },
                         )
                     }
@@ -361,6 +387,7 @@ fun ObraSeguraRoot(
                                 sessions = sessions,
                                 courses = loadedCourses,
                                 languageCode = settings.languageCode,
+                                reminderDays = settings.reminderDays,
                                 onAddWorker = { name, trade -> viewModel.addWorker(name, trade) },
                                 onUpdateWorker = { worker, name, trade ->
                                     viewModel.updateWorker(worker, name, trade)
@@ -375,7 +402,8 @@ fun ObraSeguraRoot(
                                 expectedLength = if (settings.hasLegacyPin) 4 else 6,
                                 isLegacyPin = settings.hasLegacyPin,
                                 lockoutUntilMillis = settings.pinLockoutUntilMillis,
-                                onVerifyPin = { viewModel.verifyAndUnlockPin(it) },
+                                isVerifying = isVerifyingPin,
+                                onVerifyPin = { pin, cb -> viewModel.verifyAndUnlockPin(pin, cb) },
                                 onUpgradeLegacyPin = { newPin, cb -> viewModel.upgradeLegacyPin(newPin, cb) },
                                 onRecoverWithCode = { code, newPin, cb -> viewModel.recoverAccessWithCode(code, newPin, cb) },
                             )
@@ -396,7 +424,8 @@ fun ObraSeguraRoot(
                                 expectedLength = if (settings.hasLegacyPin) 4 else 6,
                                 isLegacyPin = settings.hasLegacyPin,
                                 lockoutUntilMillis = settings.pinLockoutUntilMillis,
-                                onVerifyPin = { viewModel.verifyAndUnlockPin(it) },
+                                isVerifying = isVerifyingPin,
+                                onVerifyPin = { pin, cb -> viewModel.verifyAndUnlockPin(pin, cb) },
                                 onUpgradeLegacyPin = { newPin, cb -> viewModel.upgradeLegacyPin(newPin, cb) },
                                 onRecoverWithCode = { code, newPin, cb -> viewModel.recoverAccessWithCode(code, newPin, cb) },
                             )
@@ -407,6 +436,8 @@ fun ObraSeguraRoot(
                         if (supervisorUnlocked || settings.supervisorPinHash.isBlank()) {
                             SettingsScreen(
                                 settings = settings,
+                                backupUiState = backupUiState,
+                                isVerifyingPin = isVerifyingPin,
                                 onLanguageChange = { viewModel.setLanguage(it) },
                                 onCompanyDetailsChange = { company, supervisor ->
                                     viewModel.setCompanyDetails(company, supervisor)
@@ -416,7 +447,14 @@ fun ObraSeguraRoot(
                                 onChangePinWithVerification = { current, newPin, cb ->
                                     viewModel.changePinWithVerification(current, newPin, cb)
                                 },
-                                onBackupCompleted = { viewModel.markBackupCompleted() },
+                                onBeforeLaunchFilePicker = { viewModel.beginExternalFilePicker() },
+                                onCreateBackupFileSelected = { viewModel.onCreateBackupFileSelected(it) },
+                                onRestoreBackupFileSelected = { viewModel.onRestoreBackupFileSelected(it) },
+                                onCancelPendingBackupDialog = { viewModel.cancelPendingBackupDialog() },
+                                onCancelPendingRestoreConfirm = { viewModel.cancelPendingRestoreConfirm() },
+                                onExecuteCreateBackup = { viewModel.executeCreateBackup(it) },
+                                onInspectSelectedBackup = { viewModel.inspectSelectedBackup(it) },
+                                onConfirmStagedRestore = { onRestart -> viewModel.confirmStagedRestore(onRestart) },
                                 onEraseAllDataWithPin = { currentPin, cb ->
                                     viewModel.eraseAllDataWithPin(currentPin, cb)
                                 },
@@ -427,7 +465,8 @@ fun ObraSeguraRoot(
                                 expectedLength = if (settings.hasLegacyPin) 4 else 6,
                                 isLegacyPin = settings.hasLegacyPin,
                                 lockoutUntilMillis = settings.pinLockoutUntilMillis,
-                                onVerifyPin = { viewModel.verifyAndUnlockPin(it) },
+                                isVerifying = isVerifyingPin,
+                                onVerifyPin = { pin, cb -> viewModel.verifyAndUnlockPin(pin, cb) },
                                 onUpgradeLegacyPin = { newPin, cb -> viewModel.upgradeLegacyPin(newPin, cb) },
                                 onRecoverWithCode = { code, newPin, cb -> viewModel.recoverAccessWithCode(code, newPin, cb) },
                             )
@@ -584,6 +623,55 @@ fun ObraSeguraRoot(
                     }
                 }
             }
+        }
+    }
+
+    pendingNewCourseId?.let { newCourseId ->
+        val draft = unfinishedDraft
+        if (draft != null) {
+            val doneCount = draft.participants.count { it.finished }
+            AlertDialog(
+                onDismissRequest = { pendingNewCourseId = null },
+                title = { Text(stringResource(R.string.draft_replace_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.draft_replace_body,
+                            doneCount,
+                            draft.participants.size,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingNewCourseId = null
+                            val dest = if (draft.allFinished) ObraRoutes.SESSION_SUMMARY else ObraRoutes.HANDOFF
+                            navController.navigate(dest)
+                        },
+                        modifier = Modifier.testTag("draft_replace_continue_button"),
+                    ) {
+                        Text(stringResource(R.string.draft_replace_continue))
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            pendingNewCourseId = null
+                            viewModel.clearSessionDraft()
+                            navController.navigate(ObraRoutes.lesson(newCourseId))
+                        },
+                        modifier = Modifier.testTag("draft_replace_discard_button"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.draft_replace_discard_start),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+            )
+        } else {
+            pendingNewCourseId = null
         }
     }
 
