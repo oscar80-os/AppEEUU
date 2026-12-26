@@ -5,6 +5,9 @@
       "icon": "height",
       "durationMinutes": 5,
       "isDraft": true,
+      "version": "",
+      "reviewDate": "",
+      "reviewerName": "",
       "draftNotice": {
         "es": "Borrador: pendiente de revisión por un experto en seguridad",
         "en": "Draft: pending review by a safety expert"
@@ -27,7 +30,7 @@
             "es": "Antes de subir o trabajar cerca de un borde, mire todo el lugar. Busque huecos en el piso, superficies mojadas, cables sueltos o zonas inestables.",
             "en": "Before climbing or working near an edge, look around the area. Watch for floor openings, wet surfaces, loose cords, or unstable footing."
           },
-          "imageKey": "falls"
+          "imageKey": "ill_fall_1_look"
         },
         {
           "title": {
@@ -38,7 +41,7 @@
             "es": "No trabaje junto a un desnivel sin barandas firmes, cubiertas aseguradas o equipo de protección contra caídas. Avise al supervisor si falta alguna protección.",
             "en": "Do not work beside an open edge without sturdy guardrails, secured covers, or fall protection gear. Tell your supervisor if any barrier is missing."
           },
-          "imageKey": "falls_guardrail"
+          "imageKey": "ill_fall_2_guardrail"
         },
         {
           "title": {
@@ -49,7 +52,7 @@
             "es": "Antes de ponérselo, revise correas, costuras y ganchos. Si ve roturas, desgaste fuerte, quemaduras o partes dobladas, no lo use y pida un reemplazo.",
             "en": "Before putting it on, check straps, stitching, and hooks. If you see tears, heavy wear, burns, or bent hardware, do not use it and ask for a replacement."
           },
-          "imageKey": "falls_harness"
+          "imageKey": "ill_fall_3_harness"
         },
         {
           "title": {
@@ -60,7 +63,7 @@
             "es": "Ajuste el arnés firme pero cómodo, sin correas torcidas. Conéctese siempre a un punto de anclaje resistente aprobado por el encargado del sitio.",
             "en": "Adjust the harness snugly and comfortably with no twisted straps. Always connect to a sturdy anchor point approved by the site supervisor."
           },
-          "imageKey": "falls"
+          "imageKey": "ill_fall_4_anchor"
         },
         {
           "title": {
@@ -71,7 +74,7 @@
             "es": "Los tropiezos causan muchas caídas al mismo nivel. Recoja herramientas, mangueras, tablas y escombros de los pasillos y limpie derrames enseguida.",
             "en": "Trips cause many falls on the same level. Clear tools, hoses, boards, and debris from walkways and clean spills right away."
           },
-          "imageKey": "falls_housekeeping"
+          "imageKey": "ill_fall_5_clean_floor"
         },
         {
           "title": {
@@ -82,7 +85,11 @@
             "es": "Si el viento, la lluvia o la poca luz hacen inseguro trabajar arriba, detenga la tarea. Proteger su vida siempre es más importante que terminar rápido.",
             "en": "If wind, rain, or low light make working up high unsafe, stop the task. Protecting your life always matters more than finishing fast."
           },
-          "imageKey": "falls_team"
+          "imageKey": "ill_fall_6_weather_stop",
+          "emergencyNote": {
+            "es": "Llame al 911 si ocurre una caída grave. No mueva a la persona herida salvo peligro inmediato.",
+            "en": "Call 911 if a serious fall happens. Do not move the injured person unless there is immediate danger."
+          }
         }
       ],
       "questions": [
@@ -197,8 +204,8 @@
           },
           "correctIndex": 0,
           "explanation": {
-            "es": "El agua y el viento aumentan el riesgo de resbalar o perder el equilibrio. Detenerse es la decisión más segura.",
-            "en": "Rain and wind raise the risk of slipping or losing balance. Stopping is the safest choice."
+            "es": "El agua y el viento aumentan el riesgo de resbalar o perder el equilibrio. Detenerse es la decisión más segura. Si ocurre una caída grave, llame al 911 y no mueva a la persona salvo peligro inmediato.",
+            "en": "Rain and wind raise the risk of slipping or losing balance. Stopping is the safest choice. If a serious fall happens, call 911 and do not move the person unless there is immediate danger."
           }
         }
       ]
@@ -208,6 +215,9 @@
       "icon": "stairs",
       "durationMinutes": 5,
       "isDraft": true,
+      "version": "",
+      "reviewDate": "",
+      "reviewerName": "",
       "draftNotice": {
         "es": "Borrador: pendiente de revisión por un experto en seguridad",
         "en": "Draft: pending review by a safety expert"
@@ -230,7 +240,7 @@
             "es": "Revise peldaños, patas antideslizantes y seguro de apertura. No use una escalera rajada, floja, doblada o manchada con grasa o pintura resbalosa.",
             "en": "Check rungs, non-slip feet, and spreader locks. Do not use a ladder that is cracked, loose, bent, or coated with grease or slippery paint."
           },
-          "imageKey": "ladder_inspect"
+          "imageKey": "ill_ladder_1_inspect"
         },
         {
           "title": {
@@ -241,7 +251,7 @@
             "es": "Coloque la escalera sobre una superficie pareja y estable. Nunca la apoye sobre cubetas, ladrillos, cajas ni lodo blando.",
             "en": "Place the ladder on a flat, stable surface. Never prop it on buckets, bricks, boxes, or soft mud."
           },
-          "imageKey": "ladder"
+          "imageKey": "ill_ladder_2_level_ground"
         },
         {
           "title": {
@@ -252,7 +262,7 @@
             "es": "Suba y baje siempre mirando hacia la escalera. Mantenga dos manos y un pie, o dos pies y una mano, firmes en todo momento.",
             "en": "Always face the ladder while climbing up or down. Keep two hands and one foot, or two feet and one hand, firmly on it."
           },
-          "imageKey": "ladder_three_points"
+          "imageKey": "ill_ladder_3_three_points"
         },
         {
           "title": {
@@ -263,7 +273,7 @@
             "es": "Mantenga el cuerpo centrado entre los rieles. Si no alcanza el punto de trabajo, baje y mueva la escalera en lugar de inclinarse.",
             "en": "Keep your body centered between the side rails. If you cannot reach your work, climb down and move the ladder instead of leaning."
           },
-          "imageKey": "ladder"
+          "imageKey": "ill_ladder_4_centered"
         },
         {
           "title": {
@@ -274,7 +284,7 @@
             "es": "No suba cargando herramientas pesadas o botes de pintura en la mano. Use un cinturón seguro o pida que se los alcancen cuando ya esté estable.",
             "en": "Do not climb while holding heavy tools or paint cans. Use a tool belt or have items handed up once you are steady."
           },
-          "imageKey": "ladder_inspect"
+          "imageKey": "ill_ladder_5_hands_free"
         },
         {
           "title": {
@@ -285,7 +295,11 @@
             "es": "Si usa una escalera frente a una puerta, avise y bloquee el paso. Aléjese siempre de cables eléctricos aéreos y elija escalera no conductora si hay electricidad cerca.",
             "en": "If placing a ladder in front of a door, warn others and block it off. Stay away from overhead power lines and use a non-conductive ladder around electricity."
           },
-          "imageKey": "electric_danger"
+          "imageKey": "ill_ladder_6_doors_wires",
+          "emergencyNote": {
+            "es": "Llame al 911 si alguien cae desde altura o recibe una descarga eléctrica.",
+            "en": "Call 911 if someone falls from height or suffers an electrical shock."
+          }
         }
       ],
       "questions": [
@@ -411,6 +425,9 @@
       "icon": "heat",
       "durationMinutes": 5,
       "isDraft": true,
+      "version": "",
+      "reviewDate": "",
+      "reviewerName": "",
       "draftNotice": {
         "es": "Borrador: pendiente de revisión por un experto en seguridad",
         "en": "Draft: pending review by a safety expert"
@@ -433,7 +450,7 @@
             "es": "Tome agua fresca durante toda la jornada, incluso antes de sentir sed. Evite depender de refrescos muy azucarados o bebidas energéticas.",
             "en": "Drink cool water throughout the shift, even before you feel thirsty. Do not rely on sugary sodas or energy drinks."
           },
-          "imageKey": "heat_water"
+          "imageKey": "ill_heat_1_water"
         },
         {
           "title": {
@@ -444,7 +461,7 @@
             "es": "Haga pausas regulares en un lugar fresco o con sombra para que el cuerpo se recupere. Aflójese la ropa pesada durante el descanso.",
             "en": "Take regular breaks in a cool or shaded area so your body can recover. Loosen heavy gear while resting."
           },
-          "imageKey": "heat_shade"
+          "imageKey": "ill_heat_2_shade"
         },
         {
           "title": {
@@ -455,7 +472,7 @@
             "es": "Quien es nuevo o regresa de varios días fuera resiste menos el calor. Aumente el ritmo poco a poco durante los primeros días de calor.",
             "en": "Workers who are new or returning after time away handle heat less well. Build up the pace gradually during hot weather."
           },
-          "imageKey": "heat"
+          "imageKey": "ill_heat_3_acclimate"
         },
         {
           "title": {
@@ -466,7 +483,7 @@
             "es": "Si el trabajo lo permite, use ropa fresca, transpirable y de colores claros, sombrero o visera, y cuide sus ojos y piel del sol directo.",
             "en": "When the job allows, wear light-colored, breathable clothing, a brimmed hat or visor, and protect your skin and eyes from direct sun."
           },
-          "imageKey": "heat_shade"
+          "imageKey": "ill_heat_4_clothing"
         },
         {
           "title": {
@@ -477,7 +494,11 @@
             "es": "Mareo, dolor de cabeza, náuseas, debilidad, calambres o confusión son señales serias. No las ignore ni siga trabajando para aguantar.",
             "en": "Dizziness, headache, nausea, weakness, cramps, or confusion are serious warning signs. Do not ignore them or try to push through."
           },
-          "imageKey": "falls_team"
+          "imageKey": "ill_heat_5_signs",
+          "emergencyNote": {
+            "es": "Llame al 911 de inmediato si hay desmayo o confusión por calor. No deje sola a la persona.",
+            "en": "Call 911 right away for fainting or heat confusion. Never leave the person alone."
+          }
         },
         {
           "title": {
@@ -488,7 +509,11 @@
             "es": "Si un compañero se siente mal, llévelo a la sombra, avise al supervisor, ayúdele a refrescarse y pida ayuda médica de inmediato si está confundido o se desmaya.",
             "en": "If a coworker feels ill, move them to shade, tell the supervisor, help cool them down, and call for medical help right away if confused or fainting."
           },
-          "imageKey": "heat_water"
+          "imageKey": "ill_heat_6_help_team",
+          "emergencyNote": {
+            "es": "Llame al 911 ante confusión, vómito fuerte o desmayo. Enfríe con sombra y paños húmedos mientras llega la ayuda.",
+            "en": "Call 911 for confusion, severe vomiting, or fainting. Cool in shade with damp cloths while help arrives."
+          }
         }
       ],
       "questions": [
@@ -570,18 +595,18 @@
             "es": [
               "Decirle que siga trabajando un poco más",
               "Dejarlo solo en el camión cerrado",
-              "Llevarlo a la sombra, avisar, refrescarlo y pedir ayuda médica si es grave"
+              "Llevarlo a la sombra, avisar, refrescarlo y llamar al 911 si está confundido o se desmaya"
             ],
             "en": [
               "Tell them to keep working a bit longer",
               "Leave them alone in a parked truck",
-              "Move them to shade, alert the supervisor, cool them, and get medical help if severe"
+              "Move them to shade, alert the supervisor, cool them, and call 911 if confused or fainting"
             ]
           },
           "correctIndex": 2,
           "explanation": {
-            "es": "La confusión o el desmayo son emergencias. Nunca deje sola a una persona con malestar por calor.",
-            "en": "Confusion or fainting is an emergency. Never leave someone with heat illness alone."
+            "es": "La confusión o el desmayo son emergencias. Llame al 911, quédese con la persona y refrésquela en la sombra mientras llega ayuda.",
+            "en": "Confusion or fainting is an emergency. Call 911, stay with the person, and cool them in shade while help arrives."
           }
         },
         {
@@ -614,6 +639,9 @@
       "icon": "electric",
       "durationMinutes": 5,
       "isDraft": true,
+      "version": "",
+      "reviewDate": "",
+      "reviewerName": "",
       "draftNotice": {
         "es": "Borrador: pendiente de revisión por un experto en seguridad",
         "en": "Draft: pending review by a safety expert"
@@ -636,7 +664,7 @@
             "es": "Antes de enchufar una herramienta o extensión, mire que el cable no esté pelado, cortado o quemado y que las clavijas estén completas y firmes.",
             "en": "Before plugging in a tool or extension cord, make sure the cord is not frayed, cut, or burned and the prongs are intact."
           },
-          "imageKey": "electric"
+          "imageKey": "ill_elec_1_cords"
         },
         {
           "title": {
@@ -647,7 +675,11 @@
             "es": "Nunca toque enchufes ni herramientas eléctricas con las manos mojadas o parado en charcos. Proteja las extensiones de la lluvia y mangueras.",
             "en": "Never handle plugs or power tools with wet hands or while standing in puddles. Keep cords protected from rain and hoses."
           },
-          "imageKey": "electric_danger"
+          "imageKey": "ill_elec_2_water_danger",
+          "emergencyNote": {
+            "es": "Llame al 911 si alguien sufre una descarga eléctrica. No lo toque mientras siga en contacto con la corriente.",
+            "en": "Call 911 if someone suffers an electrical shock. Do not touch them while they are still in contact with power."
+          }
         },
         {
           "title": {
@@ -658,7 +690,7 @@
             "es": "Evite conectar demasiadas herramientas en una misma extensión o regleta. Si un cable se siente caliente o huele a quemado, desconéctelo con cuidado y avise.",
             "en": "Avoid plugging too many tools into one cord or strip. If a cord feels hot or smells burnt, shut off power safely and report it."
           },
-          "imageKey": "electric"
+          "imageKey": "ill_elec_3_overload"
         },
         {
           "title": {
@@ -669,7 +701,7 @@
             "es": "Antes de levantar escaleras, podar ramas altas o cavar en un patio, revise si hay líneas eléctricas arriba o bajo tierra. Ante la duda, deténgase y consulte.",
             "en": "Before raising ladders, trimming tall branches, or digging in a yard, check for overhead or buried power lines. If unsure, stop and ask."
           },
-          "imageKey": "electric_danger"
+          "imageKey": "ill_elec_4_lines"
         },
         {
           "title": {
@@ -680,7 +712,7 @@
             "es": "Desconecte la herramienta antes de cambiar discos, brocas o limpiar restos. No jale del cable; sujete siempre el enchufe para desconectar.",
             "en": "Unplug the tool before changing blades, bits, or clearing jams. Hold the plug—never yank the cord—to disconnect."
           },
-          "imageKey": "electric"
+          "imageKey": "ill_elec_5_unplug"
         },
         {
           "title": {
@@ -691,7 +723,11 @@
             "es": "Solo personal capacitado y autorizado debe abrir o reparar tableros eléctricos. Si ve un cable caído, mantenga a todos lejos y avise de inmediato.",
             "en": "Only trained, authorized workers should open or repair electrical panels. If you see a downed wire, keep everyone back and report it immediately."
           },
-          "imageKey": "falls_team"
+          "imageKey": "ill_elec_6_panels_downed",
+          "emergencyNote": {
+            "es": "Llame al 911 si hay un cable caído. Aléjese y no intente moverlo ni tocarlo con ningún objeto.",
+            "en": "Call 911 if a power line is down. Stay back and do not try to move or touch it with any object."
+          }
         }
       ],
       "questions": [
@@ -783,8 +819,8 @@
           },
           "correctIndex": 0,
           "explanation": {
-            "es": "El agua facilita el paso de la corriente eléctrica hacia el cuerpo y puede causar daños graves.",
-            "en": "Water helps electrical current travel through the body and can cause severe harm."
+            "es": "El agua facilita el paso de la corriente eléctrica hacia el cuerpo. Si ocurre una descarga eléctrica, llame al 911 y no toque a la persona mientras siga con corriente.",
+            "en": "Water helps electrical current travel through the body. If a shock occurs, call 911 and do not touch the person while they remain energized."
           }
         },
         {
@@ -796,18 +832,18 @@
             "es": [
               "Moverlo con un palo seco",
               "Acercarse para ver si tiene corriente",
-              "Mantenerse lejos, alejar a los demás y avisar de inmediato"
+              "Mantenerse lejos, alejar a los demás y llamar al 911"
             ],
             "en": [
               "Move it with a dry stick",
               "Walk closer to see if it is live",
-              "Stay far away, keep others back, and report it right away"
+              "Stay far away, keep others back, and call 911"
             ]
           },
           "correctIndex": 2,
           "explanation": {
-            "es": "Todo cable caído debe tratarse como peligroso aunque no haga chispas ni ruido.",
-            "en": "Treat every downed wire as dangerous even if it makes no sparks or noise."
+            "es": "Todo cable caído debe tratarse como peligroso aunque no haga chispas ni ruido. Aléjese y llame al 911 de inmediato.",
+            "en": "Treat every downed wire as dangerous even if it makes no sparks or noise. Stay away and call 911 immediately."
           }
         }
       ]
@@ -817,6 +853,9 @@
       "icon": "chemical",
       "durationMinutes": 5,
       "isDraft": true,
+      "version": "",
+      "reviewDate": "",
+      "reviewerName": "",
       "draftNotice": {
         "es": "Borrador: pendiente de revisión por un experto en seguridad",
         "en": "Draft: pending review by a safety expert"
@@ -839,7 +878,7 @@
             "es": "Antes de abrir un limpiador, solvente, pintura o fertilizante, lea la etiqueta para saber sus riesgos, cómo usarlo y qué protección necesita.",
             "en": "Before opening any cleaner, solvent, paint, or yard product, read the label to learn its hazards, instructions, and needed gear."
           },
-          "imageKey": "chemical_label"
+          "imageKey": "ill_chem_1_label"
         },
         {
           "title": {
@@ -850,7 +889,7 @@
             "es": "Mezclar químicos de limpieza, como cloro con otros líquidos, puede liberar vapores muy dañinos. Use cada producto por separado según su etiqueta.",
             "en": "Mixing cleaning chemicals, such as bleach with other liquids, can create dangerous fumes. Use each product separately as directed."
           },
-          "imageKey": "chemical"
+          "imageKey": "ill_chem_2_no_mix"
         },
         {
           "title": {
@@ -861,7 +900,7 @@
             "es": "Mantenga los productos en su envase original o en uno debidamente etiquetado. Nunca guarde líquidos de limpieza o químicos en botellas de agua o bebida.",
             "en": "Keep products in their original or clearly labeled containers. Never put cleaners or chemicals into water or drink bottles."
           },
-          "imageKey": "chemical_label"
+          "imageKey": "ill_chem_3_container"
         },
         {
           "title": {
@@ -872,7 +911,7 @@
             "es": "Póngase guantes adecuados y gafas si el producto puede salpicar. Trabaje en zonas con buen aire o abra ventanas y puertas antes de empezar.",
             "en": "Wear proper gloves and eye protection if a product can splash. Work with good airflow and open doors or windows before starting."
           },
-          "imageKey": "chemical"
+          "imageKey": "ill_chem_4_ppe_vent"
         },
         {
           "title": {
@@ -883,7 +922,7 @@
             "es": "Pregunte al supervisor dónde están las hojas de información de los productos y el lugar para lavarse ojos o manos si ocurre una salpicadura.",
             "en": "Ask your supervisor where product safety sheets are kept and where to wash eyes or hands if a splash happens."
           },
-          "imageKey": "heat_water"
+          "imageKey": "ill_chem_5_wash"
         },
         {
           "title": {
@@ -894,7 +933,7 @@
             "es": "Al terminar, cierre bien cada envase y guárdelo en un lugar seguro, fresco y lejos del sol, chispas, comida o alcance de otras personas.",
             "en": "When done, close every container tightly and store it safely away from heat, sparks, food, and unauthorized reach."
           },
-          "imageKey": "chemical_label"
+          "imageKey": "ill_chem_6_storage"
         }
       ],
       "questions": [

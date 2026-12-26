@@ -16,27 +16,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.Construction
-import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Height
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Stairs
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -59,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -70,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.model.ParticipantStatus
 import com.example.ui.theme.CourseIconChemical
 import com.example.ui.theme.CourseIconChemicalBg
 import com.example.ui.theme.CourseIconElectric
@@ -77,10 +73,8 @@ import com.example.ui.theme.CourseIconElectricBg
 import com.example.ui.theme.CourseIconHeat
 import com.example.ui.theme.CourseIconHeatBg
 import com.example.ui.theme.NavyContainer
-import com.example.ui.theme.NavyDark
 import com.example.ui.theme.NavyPrimary
 import com.example.ui.theme.ObraSeguraTokens
-import com.example.ui.theme.SafetyOrange
 import com.example.ui.theme.SafetyOrangeContainer
 import com.example.ui.theme.WarningAmber
 
@@ -265,6 +259,46 @@ fun DraftNoticeBanner(
 }
 
 @Composable
+fun Emergency911Banner(
+    note: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        border = BorderStroke(1.8.dp, MaterialTheme.colorScheme.error),
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Call,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(24.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.emergency_911_title),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun LegalDisclaimerCard(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -291,6 +325,42 @@ fun LegalDisclaimerCard(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
+    }
+}
+
+@Composable
+fun StatusBadge(
+    status: ParticipantStatus,
+    modifier: Modifier = Modifier,
+) {
+    val (labelRes, bg, fg) = when (status) {
+        ParticipantStatus.PASSED -> Triple(
+            R.string.status_passed,
+            ObraSeguraTokens.colors.successContainer,
+            ObraSeguraTokens.colors.onSuccessContainer,
+        )
+        ParticipantStatus.FAILED -> Triple(
+            R.string.status_failed,
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer,
+        )
+        ParticipantStatus.ATTENDED_ONLY -> Triple(
+            R.string.status_attended_only,
+            MaterialTheme.colorScheme.surfaceVariant,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = bg,
+    ) {
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelMedium,
+            color = fg,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 
@@ -357,118 +427,117 @@ fun LocalRasterImage(
     )
 }
 
+/**
+ * Static mapping keeps all 30 custom compressed WebP illustrations safe under R8 shrinkResources.
+ */
+fun drawableForIllustration(imageKey: String): Int = when (imageKey) {
+    "ill_fall_1_look" -> R.drawable.ill_fall_1_look
+    "ill_fall_2_guardrail" -> R.drawable.ill_fall_2_guardrail
+    "ill_fall_3_harness" -> R.drawable.ill_fall_3_harness
+    "ill_fall_4_anchor" -> R.drawable.ill_fall_4_anchor
+    "ill_fall_5_clean_floor" -> R.drawable.ill_fall_5_clean_floor
+    "ill_fall_6_weather_stop" -> R.drawable.ill_fall_6_weather_stop
+    "ill_ladder_1_inspect" -> R.drawable.ill_ladder_1_inspect
+    "ill_ladder_2_level_ground" -> R.drawable.ill_ladder_2_level_ground
+    "ill_ladder_3_three_points" -> R.drawable.ill_ladder_3_three_points
+    "ill_ladder_4_centered" -> R.drawable.ill_ladder_4_centered
+    "ill_ladder_5_hands_free" -> R.drawable.ill_ladder_5_hands_free
+    "ill_ladder_6_doors_wires" -> R.drawable.ill_ladder_6_doors_wires
+    "ill_heat_1_water" -> R.drawable.ill_heat_1_water
+    "ill_heat_2_shade" -> R.drawable.ill_heat_2_shade
+    "ill_heat_3_acclimate" -> R.drawable.ill_heat_3_acclimate
+    "ill_heat_4_clothing" -> R.drawable.ill_heat_4_clothing
+    "ill_heat_5_signs" -> R.drawable.ill_heat_5_signs
+    "ill_heat_6_help_team" -> R.drawable.ill_heat_6_help_team
+    "ill_elec_1_cords" -> R.drawable.ill_elec_1_cords
+    "ill_elec_2_water_danger" -> R.drawable.ill_elec_2_water_danger
+    "ill_elec_3_overload" -> R.drawable.ill_elec_3_overload
+    "ill_elec_4_lines" -> R.drawable.ill_elec_4_lines
+    "ill_elec_5_unplug" -> R.drawable.ill_elec_5_unplug
+    "ill_elec_6_panels_downed" -> R.drawable.ill_elec_6_panels_downed
+    "ill_chem_1_label" -> R.drawable.ill_chem_1_label
+    "ill_chem_2_no_mix" -> R.drawable.ill_chem_2_no_mix
+    "ill_chem_3_container" -> R.drawable.ill_chem_3_container
+    "ill_chem_4_ppe_vent" -> R.drawable.ill_chem_4_ppe_vent
+    "ill_chem_5_wash" -> R.drawable.ill_chem_5_wash
+    "ill_chem_6_storage" -> R.drawable.ill_chem_6_storage
+    else -> R.drawable.img_lesson_falls
+}
+
 @Composable
 fun LessonVisualHeader(
     imageKey: String,
     contentDescription: String,
     modifier: Modifier = Modifier,
 ) {
-    val rasterRes = when (imageKey) {
-        "falls", "falls_harness" -> R.drawable.img_lesson_falls
-        "ladder", "ladder_three_points" -> R.drawable.img_lesson_ladder
-        else -> null
-    }
-    if (rasterRes != null) {
-        Surface(
-            modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, ObraSeguraTokens.colors.subtleBorder),
-        ) {
-            LocalRasterImage(
-                resId = rasterRes,
-                contentDescription = contentDescription,
-                aspectRatio = 4f / 3f,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.padding(8.dp),
-            )
-        }
-    } else {
-        val (startColor, endColor, icon, accentColor) = when (imageKey) {
-            "falls_guardrail" -> VisualStyle(NavyPrimary, NavyDark, Icons.Rounded.Construction, SafetyOrange)
-            "falls_housekeeping" -> VisualStyle(Color(0xFF1F5D6B), NavyPrimary, Icons.Rounded.CleaningServices, SafetyOrange)
-            "falls_team" -> VisualStyle(NavyPrimary, Color(0xFF28527A), Icons.Rounded.Groups, SafetyOrange)
-            "ladder_inspect" -> VisualStyle(Color(0xFF7D4300), Color(0xFFB35E00), Icons.Rounded.CheckCircle, Color.White)
-            "heat", "heat_shade" -> VisualStyle(Color(0xFFB44C0E), Color(0xFFE07A16), Icons.Rounded.WbSunny, Color(0xFFFFF4D6))
-            "heat_water" -> VisualStyle(Color(0xFF0E5C7A), Color(0xFF1B82A8), Icons.Rounded.WaterDrop, Color(0xFFE0F7FF))
-            "electric", "electric_danger" -> VisualStyle(Color(0xFF1E293B), NavyDark, Icons.Rounded.Bolt, Color(0xFFFACC15))
-            "chemical", "chemical_label" -> VisualStyle(Color(0xFF0C5959), Color(0xFF147D7D), Icons.Rounded.Science, Color(0xFFFFE4C4))
-            else -> VisualStyle(NavyPrimary, NavyDark, Icons.Outlined.WarningAmber, SafetyOrange)
-        }
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 10f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Brush.linearGradient(listOf(startColor, endColor)))
-                .semantics { this.contentDescription = contentDescription },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(116.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(64.dp),
-                )
-            }
-        }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, ObraSeguraTokens.colors.subtleBorder),
+    ) {
+        LocalRasterImage(
+            resId = drawableForIllustration(imageKey),
+            contentDescription = contentDescription,
+            aspectRatio = 16f / 10f,
+            contentScale = ContentScale.Crop,
+        )
     }
 }
 
-private data class VisualStyle(
-    val start: Color,
-    val end: Color,
-    val icon: ImageVector,
-    val accent: Color,
-)
-
 data class SignatureStroke(val points: List<Offset>)
 
+/**
+ * Renders captured finger strokes into a white-background PNG Bitmap while preserving aspect ratio.
+ */
 fun renderSignatureBitmap(
     strokes: List<SignatureStroke>,
     canvasWidth: Float,
     canvasHeight: Float,
     outWidth: Int = 800,
-    outHeight: Int = 320,
 ): Bitmap {
+    val safeW = if (canvasWidth > 1f) canvasWidth else 800f
+    val safeH = if (canvasHeight > 1f) canvasHeight else 400f
+    val aspect = (safeH / safeW).coerceIn(0.25f, 1.0f)
+    val outHeight = (outWidth * aspect).toInt().coerceAtLeast(180)
     val bitmap = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bitmap)
     canvas.drawColor(android.graphics.Color.WHITE)
-    val safeW = if (canvasWidth > 1f) canvasWidth else outWidth.toFloat()
-    val safeH = if (canvasHeight > 1f) canvasHeight else outHeight.toFloat()
-    val scaleX = outWidth / safeW
-    val scaleY = outHeight / safeH
+
+    val scale = minOf(outWidth / safeW, outHeight / safeH)
+    val offsetX = (outWidth - safeW * scale) / 2f
+    val offsetY = (outHeight - safeH * scale) / 2f
+
     val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.parseColor("#102030")
         style = AndroidPaint.Style.STROKE
-        strokeWidth = 7f
+        strokeWidth = 6.5f
         strokeCap = AndroidPaint.Cap.ROUND
         strokeJoin = AndroidPaint.Join.ROUND
     }
     strokes.forEach { stroke ->
         if (stroke.points.size >= 2) {
             val path = android.graphics.Path()
-            path.moveTo(stroke.points.first().x * scaleX, stroke.points.first().y * scaleY)
+            path.moveTo(
+                stroke.points.first().x * scale + offsetX,
+                stroke.points.first().y * scale + offsetY,
+            )
             for (i in 1 until stroke.points.size) {
                 val p = stroke.points[i]
-                path.lineTo(p.x * scaleX, p.y * scaleY)
+                path.lineTo(p.x * scale + offsetX, p.y * scale + offsetY)
             }
             canvas.drawPath(path, paint)
         } else if (stroke.points.size == 1) {
             val p = stroke.points.first()
-            canvas.drawCircle(p.x * scaleX, p.y * scaleY, 4f, paint)
+            canvas.drawCircle(p.x * scale + offsetX, p.y * scale + offsetY, 4f, paint)
         }
     }
     return bitmap
 }
 
+/**
+ * Fixed 200.dp height inside scrollable containers so Canvas never collapses to 0px.
+ */
 @Composable
 fun SignaturePad(
     strokes: List<SignatureStroke>,
@@ -482,10 +551,15 @@ fun SignaturePad(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 190.dp)
+            .height(200.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Color.White)
             .border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+            .onSizeChanged { size ->
+                if (size.width > 0 && size.height > 0) {
+                    onSizeChanged(size.width.toFloat(), size.height.toFloat())
+                }
+            }
             .semantics { contentDescription = cd }
             .testTag("signature_canvas")
             .pointerInput(Unit) {
@@ -499,27 +573,21 @@ fun SignaturePad(
             },
     ) {
         if (strokes.isEmpty()) {
-            Column(
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                )
-            }
+            )
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            onSizeChanged(size.width, size.height)
-            // Baseline guide line
-            val lineY = size.height * 0.76f
+            val lineY = size.height * 0.78f
             drawLine(
                 color = Color(0xFFD0DAE5),
-                start = Offset(32f, lineY),
-                end = Offset(size.width - 32f, lineY),
+                start = Offset(28f, lineY),
+                end = Offset(size.width - 28f, lineY),
                 strokeWidth = 3f,
             )
             strokes.forEach { stroke ->

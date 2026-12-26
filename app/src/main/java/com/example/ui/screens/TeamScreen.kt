@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -21,9 +22,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PendingActions
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PrivacyTip
@@ -49,16 +54,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.SessionWithParticipants
 import com.example.data.local.WorkerEntity
+import com.example.data.model.Course
 import com.example.ui.components.PrimaryOrangeButton
 import com.example.ui.theme.ObraSeguraTokens
+import com.example.util.LocaleHelper
+import com.example.util.TrainingLogic
 
 @Composable
 fun TeamScreen(
     allWorkers: List<WorkerEntity>,
+    sessions: List<SessionWithParticipants>,
+    courses: List<Course>,
+    languageCode: String,
     onAddWorker: (fullName: String, trade: String) -> Unit,
     onUpdateWorker: (worker: WorkerEntity, fullName: String, trade: String) -> Unit,
     onSetArchived: (workerId: Long, archived: Boolean) -> Unit,
@@ -69,6 +82,7 @@ fun TeamScreen(
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingWorker by remember { mutableStateOf<WorkerEntity?>(null) }
+    var detailWorker by remember { mutableStateOf<WorkerEntity?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
     val displayed = if (selectedTab == 0) activeWorkers else archivedWorkers
@@ -144,7 +158,9 @@ fun TeamScreen(
                                 style = MaterialTheme.typography.labelMedium,
                             )
                         },
-                        modifier = Modifier.testTag("team_tab_active"),
+                        modifier = Modifier
+                            .heightIn(min = 56.dp)
+                            .testTag("team_tab_active"),
                     )
                     Tab(
                         selected = selectedTab == 1,
@@ -155,7 +171,9 @@ fun TeamScreen(
                                 style = MaterialTheme.typography.labelMedium,
                             )
                         },
-                        modifier = Modifier.testTag("team_tab_archived"),
+                        modifier = Modifier
+                            .heightIn(min = 56.dp)
+                            .testTag("team_tab_archived"),
                     )
                 }
             }
@@ -184,6 +202,9 @@ fun TeamScreen(
             }
         } else {
             items(displayed, key = { it.id }) { worker ->
+                val summary = remember(worker.id, sessions, courses) {
+                    TrainingLogic.workerCourseSummary(worker.id, sessions, courses)
+                }
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -197,36 +218,64 @@ fun TeamScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        Surface(
+                            onClick = { detailWorker = worker },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .testTag("worker_detail_${worker.id}"),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surface,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center,
+                            Row(
+                                modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Person,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = worker.fullName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = worker.trade,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (courses.isNotEmpty()) {
+                                        Text(
+                                            text = "${stringResource(R.string.team_detail_approved)}: ${summary.approvedCourses.size}/${courses.size}",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = if (summary.pendingCourses.isEmpty()) {
+                                                ObraSeguraTokens.colors.success
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                        )
+                                    }
+                                }
                                 Icon(
-                                    imageVector = Icons.Rounded.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = worker.fullName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = worker.trade,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = stringResource(R.string.team_card_tap_hint),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -235,7 +284,7 @@ fun TeamScreen(
                                 onClick = { editingWorker = worker },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("worker_edit_${worker.id}"),
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer,
@@ -243,6 +292,7 @@ fun TeamScreen(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 8.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Edit,
@@ -262,7 +312,7 @@ fun TeamScreen(
                                 onClick = { onSetArchived(worker.id, !worker.isArchived) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("worker_archive_${worker.id}"),
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -270,6 +320,7 @@ fun TeamScreen(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 8.dp),
                                 ) {
                                     Icon(
                                         imageVector = if (worker.isArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
@@ -319,6 +370,139 @@ fun TeamScreen(
             onConfirm = { name, trade ->
                 onUpdateWorker(worker, name, trade)
                 editingWorker = null
+            },
+        )
+    }
+
+    detailWorker?.let { worker ->
+        val summary = remember(worker.id, sessions, courses) {
+            TrainingLogic.workerCourseSummary(worker.id, sessions, courses)
+        }
+        AlertDialog(
+            onDismissRequest = { detailWorker = null },
+            title = {
+                Column {
+                    Text(
+                        text = worker.fullName,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = worker.trade,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val lastDateLabel = if (summary.lastCompletedAtMillis > 0L) {
+                        LocaleHelper.formatDateTime(summary.lastCompletedAtMillis, languageCode)
+                    } else {
+                        stringResource(R.string.team_detail_none)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = ObraSeguraTokens.colors.navySoft,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.team_detail_last_date, lastDateLabel),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = ObraSeguraTokens.colors.success,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "${stringResource(R.string.team_detail_approved)} (${summary.approvedCourses.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ObraSeguraTokens.colors.success,
+                        )
+                    }
+                    if (summary.approvedCourses.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.team_detail_none),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        summary.approvedCourses.forEach { course ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ObraSeguraTokens.colors.successContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = course.title.get(languageCode),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = ObraSeguraTokens.colors.onSuccessContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PendingActions,
+                            contentDescription = null,
+                            tint = ObraSeguraTokens.colors.onWarningContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "${stringResource(R.string.team_detail_pending)} (${summary.pendingCourses.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (summary.pendingCourses.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.team_detail_none),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        summary.pendingCourses.forEach { course ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ObraSeguraTokens.colors.warningContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = course.title.get(languageCode),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = ObraSeguraTokens.colors.onWarningContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { detailWorker = null },
+                    modifier = Modifier.heightIn(min = 56.dp),
+                ) {
+                    Text(stringResource(R.string.action_close), style = MaterialTheme.typography.labelLarge)
+                }
             },
         )
     }
@@ -407,6 +591,7 @@ fun WorkerEditorDialog(
                                 showTradeError = false
                             },
                             label = { Text(suggestion) },
+                            modifier = Modifier.heightIn(min = 48.dp),
                         )
                     }
                 }
@@ -428,7 +613,9 @@ fun WorkerEditorDialog(
                         onConfirm(name.trim(), trade.trim())
                     }
                 },
-                modifier = Modifier.testTag("worker_save_button"),
+                modifier = Modifier
+                    .heightIn(min = 56.dp)
+                    .testTag("worker_save_button"),
             ) {
                 Text(
                     text = stringResource(R.string.action_save),
@@ -437,7 +624,10 @@ fun WorkerEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 56.dp),
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         },

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -29,16 +30,42 @@ interface WorkerDao {
 }
 
 @Dao
-interface TrainingRecordDao {
-    @Query("SELECT * FROM training_records ORDER BY completedAtMillis DESC")
-    fun observeAll(): Flow<List<TrainingRecordEntity>>
+interface TrainingSessionDao {
+    @Transaction
+    @Query("SELECT * FROM training_sessions ORDER BY createdAtMillis DESC")
+    fun observeAllWithParticipants(): Flow<List<SessionWithParticipants>>
 
-    @Query("SELECT * FROM training_records WHERE id = :id LIMIT 1")
-    suspend fun getById(id: Long): TrainingRecordEntity?
+    @Transaction
+    @Query("SELECT * FROM training_sessions WHERE id = :sessionId LIMIT 1")
+    suspend fun getSessionWithParticipants(sessionId: Long): SessionWithParticipants?
+
+    @Query("SELECT id FROM training_sessions WHERE sessionUuid = :uuid LIMIT 1")
+    suspend fun findSessionIdByUuid(uuid: String): Long?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertSession(session: TrainingSessionEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(record: TrainingRecordEntity): Long
+    suspend fun insertParticipants(participants: List<SessionParticipantEntity>)
+
+    @Transaction
+    suspend fun insertSessionWithParticipantsIfNew(
+        session: TrainingSessionEntity,
+        participantsBuilder: (sessionId: Long) -> List<SessionParticipantEntity>,
+    ): Long {
+        val existing = findSessionIdByUuid(session.sessionUuid)
+        if (existing != null) return existing
+        val sessionId = insertSession(session)
+        insertParticipants(participantsBuilder(sessionId))
+        return sessionId
+    }
+
+    @Query("DELETE FROM session_participants")
+    suspend fun deleteAllParticipants()
+
+    @Query("DELETE FROM training_sessions")
+    suspend fun deleteAllSessions()
 
     @Query("DELETE FROM training_records")
-    suspend fun deleteAll()
+    suspend fun deleteAllLegacyRecords()
 }

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -47,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -56,17 +56,17 @@ import com.example.R
 import com.example.ui.components.LegalDisclaimerCard
 import com.example.ui.components.LocalRasterImage
 import com.example.ui.components.OfflineBadge
-import com.example.ui.components.PrimaryNavyButton
 import com.example.ui.components.PrimaryOrangeButton
 
 @Composable
 fun OnboardingScreen(
     selectedLanguage: String,
     onLanguageSelected: (String) -> Unit,
-    onComplete: (companyName: String, languageCode: String, pin: String) -> Unit,
+    onComplete: (companyName: String, supervisorName: String, languageCode: String, pin: String) -> Unit,
 ) {
     var step by rememberSaveable { mutableIntStateOf(0) }
     var companyName by rememberSaveable { mutableStateOf("") }
+    var supervisorName by rememberSaveable { mutableStateOf("") }
     var pin by rememberSaveable { mutableStateOf("") }
     var showCompanyError by rememberSaveable { mutableStateOf(false) }
     var showPinError by rememberSaveable { mutableStateOf(false) }
@@ -87,7 +87,6 @@ fun OnboardingScreen(
                     .fillMaxWidth()
                     .widthIn(max = 560.dp),
             ) {
-                // Header bar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -192,21 +191,21 @@ fun OnboardingScreen(
 
                             LanguageOptionCard(
                                 title = stringResource(R.string.onboarding_lang_es),
-                                subtitle = "Predeterminado • Latinoamérica",
+                                subtitle = stringResource(R.string.onboarding_lang_es_sub),
                                 selected = selectedLanguage == "es",
                                 onClick = { onLanguageSelected("es") },
                                 testTag = "onboarding_lang_es",
                             )
                             LanguageOptionCard(
                                 title = stringResource(R.string.onboarding_lang_en),
-                                subtitle = "Switch entire app to English",
+                                subtitle = stringResource(R.string.onboarding_lang_en_sub),
                                 selected = selectedLanguage == "en",
                                 onClick = { onLanguageSelected("en") },
                                 testTag = "onboarding_lang_en",
                             )
                         }
 
-                        else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        else -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(
                                 text = stringResource(R.string.onboarding_step3_title),
                                 style = MaterialTheme.typography.headlineMedium,
@@ -233,9 +232,7 @@ fun OnboardingScreen(
                                 isError = showCompanyError,
                                 supportingText = if (showCompanyError) {
                                     { Text(stringResource(R.string.onboarding_company_error)) }
-                                } else {
-                                    null
-                                },
+                                } else null,
                                 keyboardOptions = KeyboardOptions(
                                     capitalization = KeyboardCapitalization.Words,
                                 ),
@@ -246,9 +243,27 @@ fun OnboardingScreen(
                             )
 
                             OutlinedTextField(
+                                value = supervisorName,
+                                onValueChange = { supervisorName = it },
+                                label = { Text(stringResource(R.string.onboarding_supervisor_label)) },
+                                placeholder = { Text(stringResource(R.string.onboarding_supervisor_hint)) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Person, contentDescription = null)
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Words,
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("onboarding_supervisor_input"),
+                            )
+
+                            OutlinedTextField(
                                 value = pin,
                                 onValueChange = { input ->
-                                    if (input.length <= 4 && input.all { it.isDigit() }) {
+                                    if (input.length <= 6 && input.all { it.isDigit() }) {
                                         pin = input
                                         showPinError = false
                                     }
@@ -263,9 +278,7 @@ fun OnboardingScreen(
                                 isError = showPinError,
                                 supportingText = if (showPinError) {
                                     { Text(stringResource(R.string.onboarding_pin_error)) }
-                                } else {
-                                    null
-                                },
+                                } else null,
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.NumberPassword,
                                 ),
@@ -278,7 +291,7 @@ fun OnboardingScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(26.dp))
 
                 if (step < 2) {
                     PrimaryOrangeButton(
@@ -293,11 +306,16 @@ fun OnboardingScreen(
                         icon = Icons.Rounded.CheckCircle,
                         onClick = {
                             val companyOk = companyName.trim().isNotEmpty()
-                            val pinOk = pin.length == 4 && pin.all { it.isDigit() }
+                            val pinOk = pin.length == 6 && pin.all { it.isDigit() }
                             showCompanyError = !companyOk
                             showPinError = !pinOk
                             if (companyOk && pinOk) {
-                                onComplete(companyName.trim(), selectedLanguage, pin)
+                                onComplete(
+                                    companyName.trim(),
+                                    supervisorName.trim(),
+                                    selectedLanguage,
+                                    pin,
+                                )
                             }
                         },
                         testTag = "onboarding_finish_button",
@@ -310,7 +328,7 @@ fun OnboardingScreen(
                         onClick = { step -= 1 },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(56.dp)
                             .testTag("onboarding_back_button"),
                     ) {
                         Icon(

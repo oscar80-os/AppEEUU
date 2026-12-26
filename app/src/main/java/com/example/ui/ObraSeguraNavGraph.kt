@@ -32,7 +32,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,16 +55,22 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
+import com.example.data.model.ParticipantStatus
 import com.example.ui.components.PinGateScreen
-import com.example.ui.screens.AttendanceScreen
+import com.example.ui.components.RecoveryCodeOnceDialog
 import com.example.ui.screens.CoursesScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.IndividualSignatureScreen
 import com.example.ui.screens.LessonScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.QuizScreen
 import com.example.ui.screens.RecordsScreen
+import com.example.ui.screens.SessionSetupScreen
+import com.example.ui.screens.SessionSummaryScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TeamScreen
+import com.example.ui.screens.WorkerHandoffScreen
+import com.example.util.TrainingLogic
 import java.util.Calendar
 
 object ObraRoutes {
@@ -72,12 +80,14 @@ object ObraRoutes {
     const val RECORDS = "records"
     const val SETTINGS = "settings"
     const val LESSON = "lesson/{courseId}"
-    const val QUIZ = "quiz/{courseId}"
-    const val ATTENDANCE = "attendance/{courseId}"
+    const val SESSION_SETUP = "session_setup/{courseId}"
+    const val HANDOFF = "handoff"
+    const val QUIZ = "quiz"
+    const val INDIVIDUAL_SIGNATURE = "individual_signature"
+    const val SESSION_SUMMARY = "session_summary"
 
     fun lesson(courseId: String) = "lesson/$courseId"
-    fun quiz(courseId: String) = "quiz/$courseId"
-    fun attendance(courseId: String) = "attendance/$courseId"
+    fun sessionSetup(courseId: String) = "session_setup/$courseId"
 }
 
 private data class TopNavItem(
@@ -134,11 +144,13 @@ fun ObraSeguraRoot(
     val coursesState by viewModel.coursesState.collectAsStateWithLifecycle()
     val allWorkers by viewModel.allWorkers.collectAsStateWithLifecycle()
     val activeWorkers by viewModel.activeWorkers.collectAsStateWithLifecycle()
-    val records by viewModel.records.collectAsStateWithLifecycle()
-    val activeQuizResult by viewModel.activeQuizResult.collectAsStateWithLifecycle()
+    val sessions by viewModel.sessions.collectAsStateWithLifecycle()
+    val sessionDraft by viewModel.sessionDraft.collectAsStateWithLifecycle()
+    val lastSavedSession by viewModel.lastSavedSession.collectAsStateWithLifecycle()
     val supervisorUnlocked by viewModel.supervisorUnlocked.collectAsStateWithLifecycle()
+    val pendingRecoveryCode by viewModel.pendingOneTimeRecoveryCode.collectAsStateWithLifecycle()
 
-    // Re-lock supervisor sections automatically when app leaves the foreground
+    // Re-lock supervisor sections automatically when app leaves foreground
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -161,8 +173,8 @@ fun ObraSeguraRoot(
         OnboardingScreen(
             selectedLanguage = settings.languageCode,
             onLanguageSelected = { viewModel.setLanguage(it) },
-            onComplete = { company, lang, pin ->
-                viewModel.completeOnboarding(company, lang, pin)
+            onComplete = { company, supervisor, lang, pin ->
+                viewModel.completeOnboarding(company, supervisor, lang, pin)
             },
         )
         return
@@ -181,7 +193,16 @@ fun ObraSeguraRoot(
     } else {
         null
     }
-    val completedCourseIdsCount = records.filter { it.passed }.map { it.courseId }.toSet().size
+
+    val completedCourseIdsCount = remember(sessions) {
+        sessions.filter { swp ->
+            swp.participants.any { it.participantStatus == ParticipantStatus.PASSED }
+        }.map { it.session.courseId }.toSet().size
+    }
+
+    val workersWithPendingCount = remember(activeWorkers, sessions, loadedCourses) {
+        TrainingLogic.countWorkersWithPendingCourses(activeWorkers, sessions, loadedCourses)
+    }
 
     fun navigateTopLevel(route: String) {
         navController.navigate(route) {
@@ -190,6 +211,14 @@ fun ObraSeguraRoot(
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    fun returnHomeClearingStack() {
+        viewModel.clearSessionDraft()
+        navController.navigate(ObraRoutes.HOME) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
         }
     }
 
@@ -289,22 +318,34 @@ fun ObraSeguraRoot(
                             languageCode = settings.languageCode,
                             dailyCourse = dailyCourse,
                             activeWorkersCount = activeWorkers.size,
-                            records = records,
+                            workersWithPendingCount = workersWithPendingCount,
+                            showBackupReminder = settings.needsBackupReminder,
+                            sessions = sessions,
                             completedCourseIdsCount = completedCourseIdsCount,
                             totalCoursesCount = loadedCourses.size.coerceAtLeast(1),
+                            activeDraft = sessionDraft?.takeIf { it.savedSessionId == null && it.participants.isNotEmpty() },
+                            onResumeDraft = {
+                                val draft = sessionDraft
+                                if (draft != null) {
+                                    val dest = if (draft.allFinished) ObraRoutes.SESSION_SUMMARY else ObraRoutes.HANDOFF
+                                    navController.navigate(dest)
+                                }
+                            },
+                            onDiscardDraft = { viewModel.clearSessionDraft() },
                             onStartDailyTalk = { courseId ->
                                 navController.navigate(ObraRoutes.lesson(courseId))
                             },
                             onOpenCourses = { navigateTopLevel(ObraRoutes.COURSES) },
                             onOpenTeam = { navigateTopLevel(ObraRoutes.TEAM) },
                             onOpenRecords = { navigateTopLevel(ObraRoutes.RECORDS) },
+                            onOpenSettings = { navigateTopLevel(ObraRoutes.SETTINGS) },
                         )
                     }
 
                     composable(ObraRoutes.COURSES) {
                         CoursesScreen(
                             coursesState = coursesState,
-                            records = records,
+                            sessions = sessions,
                             languageCode = settings.languageCode,
                             onOpenCourse = { courseId ->
                                 navController.navigate(ObraRoutes.lesson(courseId))
@@ -317,6 +358,9 @@ fun ObraSeguraRoot(
                         if (supervisorUnlocked || settings.supervisorPinHash.isBlank()) {
                             TeamScreen(
                                 allWorkers = allWorkers,
+                                sessions = sessions,
+                                courses = loadedCourses,
+                                languageCode = settings.languageCode,
                                 onAddWorker = { name, trade -> viewModel.addWorker(name, trade) },
                                 onUpdateWorker = { worker, name, trade ->
                                     viewModel.updateWorker(worker, name, trade)
@@ -328,7 +372,12 @@ fun ObraSeguraRoot(
                         } else {
                             PinGateScreen(
                                 sectionLabel = stringResource(R.string.nav_team),
+                                expectedLength = if (settings.hasLegacyPin) 4 else 6,
+                                isLegacyPin = settings.hasLegacyPin,
+                                lockoutUntilMillis = settings.pinLockoutUntilMillis,
                                 onVerifyPin = { viewModel.verifyAndUnlockPin(it) },
+                                onUpgradeLegacyPin = { newPin, cb -> viewModel.upgradeLegacyPin(newPin, cb) },
+                                onRecoverWithCode = { code, newPin, cb -> viewModel.recoverAccessWithCode(code, newPin, cb) },
                             )
                         }
                     }
@@ -336,7 +385,7 @@ fun ObraSeguraRoot(
                     composable(ObraRoutes.RECORDS) {
                         if (supervisorUnlocked || settings.supervisorPinHash.isBlank()) {
                             RecordsScreen(
-                                records = records,
+                                sessions = sessions,
                                 courses = loadedCourses,
                                 workers = allWorkers,
                                 languageCode = settings.languageCode,
@@ -344,7 +393,12 @@ fun ObraSeguraRoot(
                         } else {
                             PinGateScreen(
                                 sectionLabel = stringResource(R.string.nav_records),
+                                expectedLength = if (settings.hasLegacyPin) 4 else 6,
+                                isLegacyPin = settings.hasLegacyPin,
+                                lockoutUntilMillis = settings.pinLockoutUntilMillis,
                                 onVerifyPin = { viewModel.verifyAndUnlockPin(it) },
+                                onUpgradeLegacyPin = { newPin, cb -> viewModel.upgradeLegacyPin(newPin, cb) },
+                                onRecoverWithCode = { code, newPin, cb -> viewModel.recoverAccessWithCode(code, newPin, cb) },
                             )
                         }
                     }
@@ -354,17 +408,28 @@ fun ObraSeguraRoot(
                             SettingsScreen(
                                 settings = settings,
                                 onLanguageChange = { viewModel.setLanguage(it) },
-                                onCompanyNameChange = { viewModel.setCompanyName(it) },
+                                onCompanyDetailsChange = { company, supervisor ->
+                                    viewModel.setCompanyDetails(company, supervisor)
+                                },
                                 onFontSizeChange = { viewModel.setFontSize(it) },
-                                onPinChange = { viewModel.setSupervisorPin(it) },
-                                onEraseAllData = {
-                                    viewModel.eraseAllData {}
+                                onReminderDaysChange = { viewModel.setReminderDays(it) },
+                                onChangePinWithVerification = { current, newPin, cb ->
+                                    viewModel.changePinWithVerification(current, newPin, cb)
+                                },
+                                onBackupCompleted = { viewModel.markBackupCompleted() },
+                                onEraseAllDataWithPin = { currentPin, cb ->
+                                    viewModel.eraseAllDataWithPin(currentPin, cb)
                                 },
                             )
                         } else {
                             PinGateScreen(
                                 sectionLabel = stringResource(R.string.nav_settings),
+                                expectedLength = if (settings.hasLegacyPin) 4 else 6,
+                                isLegacyPin = settings.hasLegacyPin,
+                                lockoutUntilMillis = settings.pinLockoutUntilMillis,
                                 onVerifyPin = { viewModel.verifyAndUnlockPin(it) },
+                                onUpgradeLegacyPin = { newPin, cb -> viewModel.upgradeLegacyPin(newPin, cb) },
+                                onRecoverWithCode = { code, newPin, cb -> viewModel.recoverAccessWithCode(code, newPin, cb) },
                             )
                         }
                     }
@@ -379,71 +444,153 @@ fun ObraSeguraRoot(
                             course = course,
                             languageCode = settings.languageCode,
                             onBack = { navController.popBackStack() },
-                            onStartQuiz = { id ->
-                                navController.navigate(ObraRoutes.quiz(id))
+                            onSelectWorkers = { id ->
+                                navController.navigate(ObraRoutes.sessionSetup(id))
                             },
                         )
                     }
 
                     composable(
-                        route = ObraRoutes.QUIZ,
+                        route = ObraRoutes.SESSION_SETUP,
                         arguments = listOf(navArgument("courseId") { type = NavType.StringType }),
                     ) { entry ->
                         val courseId = entry.arguments?.getString("courseId") ?: return@composable
                         val course = viewModel.getCourseFromCache(courseId) ?: return@composable
-                        QuizScreen(
+                        SessionSetupScreen(
                             course = course,
-                            languageCode = settings.languageCode,
-                            onBack = { navController.popBackStack() },
-                            onReviewLesson = { navController.popBackStack() },
-                            onPassedContinue = { correct, total ->
-                                viewModel.setQuizResult(course.id, correct, total)
-                                navController.navigate(ObraRoutes.attendance(course.id))
-                            },
-                        )
-                    }
-
-                    composable(
-                        route = ObraRoutes.ATTENDANCE,
-                        arguments = listOf(navArgument("courseId") { type = NavType.StringType }),
-                    ) { entry ->
-                        val courseId = entry.arguments?.getString("courseId") ?: return@composable
-                        val course = viewModel.getCourseFromCache(courseId) ?: return@composable
-                        val result = activeQuizResult
-                        val correct = if (result?.courseId == courseId) result.correctAnswers else course.questions.size
-                        val total = if (result?.courseId == courseId) result.totalQuestions else course.questions.size
-
-                        AttendanceScreen(
-                            course = course,
-                            correctAnswers = correct,
-                            totalQuestions = total,
                             languageCode = settings.languageCode,
                             activeWorkers = activeWorkers,
                             onQuickAddWorker = { name, trade, onAdded ->
                                 viewModel.addWorker(name, trade, onAdded)
                             },
-                            onSaveRecord = { chosen, bitmap, onSaved, onError ->
-                                viewModel.saveRecord(
-                                    course = course,
-                                    selectedWorkers = chosen,
-                                    correctAnswers = correct,
-                                    totalQuestions = total,
-                                    signatureBitmap = bitmap,
-                                    onSaved = onSaved,
+                            onStartTurns = { jobSite, selectedWorkers ->
+                                viewModel.beginSessionDraft(
+                                    courseId = course.id,
+                                    jobSite = jobSite,
+                                    selectedWorkers = selectedWorkers,
+                                    talkLanguage = settings.languageCode,
+                                )
+                                navController.navigate(ObraRoutes.HANDOFF)
+                            },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+
+                    composable(ObraRoutes.HANDOFF) {
+                        val draft = sessionDraft
+                        val worker = draft?.currentWorker
+                        if (draft == null || worker == null) {
+                            LaunchedEffect(Unit) { navController.popBackStack(ObraRoutes.HOME, false) }
+                            return@composable
+                        }
+                        if (draft.allFinished) {
+                            LaunchedEffect(Unit) {
+                                navController.navigate(ObraRoutes.SESSION_SUMMARY) {
+                                    popUpTo(ObraRoutes.HANDOFF) { inclusive = true }
+                                }
+                            }
+                            return@composable
+                        }
+                        WorkerHandoffScreen(
+                            worker = worker,
+                            turnIndex = draft.currentWorkerIndex,
+                            totalWorkers = draft.participants.size,
+                            onStartQuiz = { navController.navigate(ObraRoutes.QUIZ) },
+                            onAttendedOnlySign = {
+                                viewModel.markCurrentWorkerAttendedOnly()
+                                navController.navigate(ObraRoutes.INDIVIDUAL_SIGNATURE)
+                            },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+
+                    composable(ObraRoutes.QUIZ) {
+                        val draft = sessionDraft
+                        val worker = draft?.currentWorker
+                        val course = draft?.let { viewModel.getCourseFromCache(it.courseId) }
+                        if (draft == null || worker == null || course == null) {
+                            LaunchedEffect(Unit) { navController.popBackStack(ObraRoutes.HOME, false) }
+                            return@composable
+                        }
+                        QuizScreen(
+                            course = course,
+                            workerName = worker.workerName,
+                            languageCode = settings.languageCode,
+                            onBack = { navController.popBackStack() },
+                            onProceedToSignature = { correct, total ->
+                                // Strict result recording — never falls back to course.questions.size
+                                viewModel.recordCurrentWorkerQuiz(correct, total)
+                                navController.navigate(ObraRoutes.INDIVIDUAL_SIGNATURE)
+                            },
+                        )
+                    }
+
+                    composable(ObraRoutes.INDIVIDUAL_SIGNATURE) {
+                        val draft = sessionDraft
+                        val worker = draft?.currentWorker
+                        if (draft == null || worker == null) {
+                            LaunchedEffect(Unit) { navController.popBackStack(ObraRoutes.HOME, false) }
+                            return@composable
+                        }
+                        val isLast = draft.currentWorkerIndex >= draft.participants.lastIndex
+                        IndividualSignatureScreen(
+                            worker = worker,
+                            isLastWorker = isLast,
+                            onSaveSignature = { bitmap, onError ->
+                                viewModel.saveCurrentWorkerSignatureAndAdvance(
+                                    bitmap = bitmap,
+                                    onComplete = { allDone ->
+                                        if (allDone) {
+                                            navController.navigate(ObraRoutes.SESSION_SUMMARY) {
+                                                popUpTo(ObraRoutes.HANDOFF) { inclusive = true }
+                                            }
+                                        } else {
+                                            navController.navigate(ObraRoutes.HANDOFF) {
+                                                popUpTo(ObraRoutes.HANDOFF) { inclusive = true }
+                                            }
+                                        }
+                                    },
                                     onError = onError,
                                 )
                             },
                             onBack = { navController.popBackStack() },
-                            onDoneHome = {
-                                viewModel.clearQuizResult()
-                                navController.navigate(ObraRoutes.HOME) {
-                                    popUpTo(ObraRoutes.HOME) { inclusive = true }
-                                }
+                        )
+                    }
+
+                    composable(ObraRoutes.SESSION_SUMMARY) {
+                        val draft = sessionDraft
+                        val course = draft?.let { viewModel.getCourseFromCache(it.courseId) }
+                        if (draft == null || course == null) {
+                            LaunchedEffect(Unit) { navController.popBackStack(ObraRoutes.HOME, false) }
+                            return@composable
+                        }
+                        // Ensure no participant bypasses quiz into PASSED: already enforced in VM & TrainingLogic
+                        val matchingSaved = lastSavedSession?.takeIf {
+                            it.session.sessionUuid == draft.sessionUuid
+                        }
+                        SessionSummaryScreen(
+                            draft = draft,
+                            course = course,
+                            savedSession = matchingSaved,
+                            languageCode = settings.languageCode,
+                            onSaveSession = { onError ->
+                                viewModel.saveCompletedSession(
+                                    onSaved = { /* state updates savedSession */ },
+                                    onError = onError,
+                                )
                             },
+                            onDoneHome = { returnHomeClearingStack() },
                         )
                     }
                 }
             }
         }
+    }
+
+    pendingRecoveryCode?.let { code ->
+        RecoveryCodeOnceDialog(
+            code = code,
+            onDismiss = { viewModel.dismissOneTimeRecoveryCode() },
+        )
     }
 }

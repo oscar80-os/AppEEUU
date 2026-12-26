@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val viewModel: ObraSeguraViewModel = viewModel(
-                factory = ObraSeguraViewModel.Factory(appContainer.repository),
+                factory = ObraSeguraViewModel.Factory(application, appContainer.repository),
             )
             val settings by viewModel.settings.collectAsStateWithLifecycle()
 

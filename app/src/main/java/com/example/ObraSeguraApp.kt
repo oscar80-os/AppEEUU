@@ -7,15 +7,15 @@ import com.example.data.local.ObraSeguraDatabase
 import com.example.data.local.PreferencesRepository
 
 class AppContainer(application: Application) {
-    private val database by lazy { ObraSeguraDatabase.getInstance(application) }
     private val preferences by lazy { PreferencesRepository(application) }
     private val courseRepository by lazy { CourseRepository(application) }
 
     val repository: ObraSeguraRepository by lazy {
+        val db = ObraSeguraDatabase.getInstance(application)
         ObraSeguraRepository(
             context = application,
-            workerDao = database.workerDao(),
-            recordDao = database.trainingRecordDao(),
+            workerDao = db.workerDao(),
+            sessionDao = db.trainingSessionDao(),
             preferences = preferences,
             courseRepository = courseRepository,
         )
@@ -28,6 +28,10 @@ class ObraSeguraApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        container = AppContainer(this)
+    }
+
+    fun rebuildContainer() {
         container = AppContainer(this)
     }
 }

@@ -20,11 +20,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Draw
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,42 +37,74 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.Course
 import com.example.ui.components.PrimaryNavyButton
 import com.example.ui.components.PrimaryOrangeButton
 import com.example.ui.components.SecondaryOutlinedButton
 import com.example.ui.theme.ObraSeguraTokens
+import com.example.util.TrainingLogic
+import com.example.util.TtsController
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizScreen(
     course: Course,
+    workerName: String,
     languageCode: String,
     onBack: () -> Unit,
-    onReviewLesson: () -> Unit,
-    onPassedContinue: (correctAnswers: Int, totalQuestions: Int) -> Unit,
+    onProceedToSignature: (correctAnswers: Int, totalQuestions: Int) -> Unit,
 ) {
+    val context = LocalContext.current
+    val ttsController = remember(context) { TtsController(context) }
+    val isSpeaking by ttsController.isSpeaking.collectAsStateWithLifecycle()
+
     val questions = course.questions
+    var attemptSeed by rememberSaveable { mutableIntStateOf(0) }
     var questionIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedOption by rememberSaveable { mutableIntStateOf(-1) }
     var correctCount by rememberSaveable { mutableIntStateOf(0) }
     var showSummary by rememberSaveable { mutableStateOf(false) }
 
+    // Shuffles option order per attempt while preserving exact correct index
+    val shuffledList = remember(course.id, attemptSeed) {
+        questions.map { q ->
+            TrainingLogic.shuffleOptions(
+                esOptions = q.options.es,
+                enOptions = q.options.en,
+                originalCorrectIndex = q.correctIndex,
+            )
+        }
+    }
+
+    DisposableEffect(ttsController) {
+        onDispose { ttsController.shutdown() }
+    }
+
+    LaunchedEffect(questionIndex, showSummary, languageCode) {
+        ttsController.stop()
+    }
+
     fun resetQuiz() {
+        attemptSeed += 1
         questionIndex = 0
         selectedOption = -1
         correctCount = 0
@@ -90,7 +123,7 @@ fun QuizScreen(
                 title = {
                     Column {
                         Text(
-                            text = stringResource(R.string.quiz_title),
+                            text = if (workerName.isNotBlank()) workerName else stringResource(R.string.quiz_title),
                             style = MaterialTheme.typography.titleLarge,
                         )
                         Text(
@@ -102,7 +135,7 @@ fun QuizScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("quiz_back_button")) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(56.dp).testTag("quiz_back_button")) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.action_back),
@@ -124,28 +157,20 @@ fun QuizScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 600.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (!showSummary && questions.isNotEmpty()) {
                     val question = questions[questionIndex]
+                    val shuffled = shuffledList[questionIndex]
+                    val options = if (languageCode == "en") shuffled.displayOptionsEn else shuffled.displayOptionsEs
                     val answered = selectedOption >= 0
-                    val isCorrect = answered && selectedOption == question.correctIndex
+                    val isCorrect = answered && selectedOption == shuffled.mappedCorrectIndex
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.quiz_question_progress,
-                                questionIndex + 1,
-                                questions.size,
-                            ),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.quiz_question_progress, questionIndex + 1, questions.size),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
 
                     LinearProgressIndicator(
                         progress = { (questionIndex + 1).toFloat() / questions.size },
@@ -177,10 +202,33 @@ fun QuizScreen(
                         )
                     }
 
-                    val options = question.options.get(languageCode)
+                    // Listen to question + shuffled options
+                    SecondaryOutlinedButton(
+                        text = stringResource(
+                            if (isSpeaking) R.string.lesson_stop else R.string.quiz_listen_question,
+                        ),
+                        icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                        onClick = {
+                            if (isSpeaking) {
+                                ttsController.stop()
+                            } else {
+                                val readText = buildString {
+                                    append(question.prompt.get(languageCode))
+                                    append(". ")
+                                    options.forEachIndexed { idx, opt ->
+                                        val letter = ('A' + idx)
+                                        append("$letter: $opt. ")
+                                    }
+                                }
+                                ttsController.speak(readText, languageCode)
+                            }
+                        },
+                        testTag = "quiz_tts_question_button",
+                    )
+
                     options.forEachIndexed { idx, optionText ->
                         val isSelected = selectedOption == idx
-                        val isRightOption = idx == question.correctIndex
+                        val isRightOption = idx == shuffled.mappedCorrectIndex
                         val bgColor = when {
                             !answered -> MaterialTheme.colorScheme.surface
                             isRightOption -> ObraSeguraTokens.colors.successContainer
@@ -198,7 +246,7 @@ fun QuizScreen(
                             onClick = {
                                 if (!answered) {
                                     selectedOption = idx
-                                    if (idx == question.correctIndex) {
+                                    if (idx == shuffled.mappedCorrectIndex) {
                                         correctCount += 1
                                     }
                                 }
@@ -219,7 +267,6 @@ fun QuizScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                val letter = ('A' + idx).toString()
                                 Box(
                                     modifier = Modifier
                                         .size(34.dp)
@@ -234,7 +281,7 @@ fun QuizScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = letter,
+                                        text = ('A' + idx).toString(),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = if (answered && (isRightOption || isSelected)) {
                                             MaterialTheme.colorScheme.onPrimary
@@ -250,17 +297,9 @@ fun QuizScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 if (answered && isRightOption) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = null,
-                                        tint = ObraSeguraTokens.colors.success,
-                                    )
+                                    Icon(Icons.Rounded.CheckCircle, null, tint = ObraSeguraTokens.colors.success)
                                 } else if (answered && isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Cancel,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
+                                    Icon(Icons.Rounded.Cancel, null, tint = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -270,39 +309,35 @@ fun QuizScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            color = if (isCorrect) {
-                                ObraSeguraTokens.colors.successContainer
-                            } else {
-                                ObraSeguraTokens.colors.warningContainer
-                            },
+                            color = if (isCorrect) ObraSeguraTokens.colors.successContainer else ObraSeguraTokens.colors.warningContainer,
                             border = BorderStroke(
                                 1.5.dp,
-                                if (isCorrect) ObraSeguraTokens.colors.success
-                                else ObraSeguraTokens.colors.warning,
+                                if (isCorrect) ObraSeguraTokens.colors.success else ObraSeguraTokens.colors.warning,
                             ),
                         ) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
                                     text = stringResource(
-                                        if (isCorrect) R.string.quiz_correct_badge
-                                        else R.string.quiz_wrong_badge,
+                                        if (isCorrect) R.string.quiz_correct_badge else R.string.quiz_wrong_badge,
                                     ),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                    color = if (isCorrect) {
-                                        ObraSeguraTokens.colors.onSuccessContainer
-                                    } else {
-                                        ObraSeguraTokens.colors.onWarningContainer
-                                    },
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isCorrect) ObraSeguraTokens.colors.onSuccessContainer else ObraSeguraTokens.colors.onWarningContainer,
                                 )
                                 Text(
                                     text = question.explanation.get(languageCode),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                SecondaryOutlinedButton(
+                                    text = stringResource(R.string.quiz_listen_explanation),
+                                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                    onClick = {
+                                        ttsController.speak(question.explanation.get(languageCode), languageCode)
+                                    },
+                                    testTag = "quiz_tts_explanation_button",
                                 )
                             }
                         }
@@ -310,14 +345,12 @@ fun QuizScreen(
                         val isLast = questionIndex == questions.lastIndex
                         PrimaryOrangeButton(
                             text = stringResource(
-                                if (isLast) R.string.quiz_see_results
-                                else R.string.quiz_next_question,
+                                if (isLast) R.string.quiz_see_results else R.string.quiz_next_question,
                             ),
                             icon = Icons.AutoMirrored.Rounded.ArrowForward,
                             onClick = {
-                                if (isLast) {
-                                    showSummary = true
-                                } else {
+                                if (isLast) showSummary = true
+                                else {
                                     questionIndex += 1
                                     selectedOption = -1
                                 }
@@ -330,21 +363,15 @@ fun QuizScreen(
                     val percent = if (total > 0) ((correctCount * 100f) / total).toInt() else 0
                     val passed = percent >= 80
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            2.dp,
-                            if (passed) ObraSeguraTokens.colors.success
-                            else MaterialTheme.colorScheme.error,
-                        ),
+                        border = BorderStroke(2.dp, if (passed) ObraSeguraTokens.colors.success else MaterialTheme.colorScheme.error),
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
+                            modifier = Modifier.fillMaxWidth().padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -356,82 +383,45 @@ fun QuizScreen(
                             )
                             Text(
                                 text = stringResource(
-                                    if (passed) R.string.quiz_result_title_pass
-                                    else R.string.quiz_result_title_fail,
+                                    if (passed) R.string.quiz_result_title_pass else R.string.quiz_result_title_fail,
                                 ),
                                 style = MaterialTheme.typography.displaySmall,
-                                color = if (passed) {
-                                    ObraSeguraTokens.colors.onSuccessContainer
-                                } else {
-                                    MaterialTheme.colorScheme.error
-                                },
+                                color = if (passed) ObraSeguraTokens.colors.onSuccessContainer else MaterialTheme.colorScheme.error,
                                 textAlign = TextAlign.Center,
                             )
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = if (passed) {
-                                    ObraSeguraTokens.colors.successContainer
-                                } else {
-                                    MaterialTheme.colorScheme.errorContainer
-                                },
+                                color = if (passed) ObraSeguraTokens.colors.successContainer else MaterialTheme.colorScheme.errorContainer,
                             ) {
                                 Text(
-                                    text = stringResource(
-                                        R.string.quiz_result_score,
-                                        correctCount,
-                                        total,
-                                        percent,
-                                    ),
+                                    text = stringResource(R.string.quiz_result_score, correctCount, total, percent),
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = if (passed) {
-                                        ObraSeguraTokens.colors.onSuccessContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onErrorContainer
-                                    },
+                                    color = if (passed) ObraSeguraTokens.colors.onSuccessContainer else MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                                 )
                             }
                             Text(
                                 text = stringResource(
-                                    if (passed) R.string.quiz_result_pass_msg
-                                    else R.string.quiz_result_fail_msg,
+                                    if (passed) R.string.quiz_result_pass_msg else R.string.quiz_result_fail_msg,
                                 ),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
                         }
                     }
 
-                    if (passed) {
-                        PrimaryOrangeButton(
-                            text = stringResource(R.string.quiz_continue_attendance),
-                            icon = Icons.Rounded.Draw,
-                            onClick = { onPassedContinue(correctCount, total) },
-                            testTag = "quiz_continue_attendance_button",
-                        )
-                    } else {
-                        PrimaryOrangeButton(
-                            text = stringResource(R.string.quiz_retake),
-                            icon = Icons.Rounded.Replay,
-                            onClick = { resetQuiz() },
-                            testTag = "quiz_retake_button",
-                        )
-                        SecondaryOutlinedButton(
-                            text = stringResource(R.string.quiz_review_lesson),
-                            icon = Icons.Rounded.MenuBook,
-                            onClick = onReviewLesson,
-                            testTag = "quiz_review_lesson_button",
-                        )
-                    }
-                    if (passed) {
-                        PrimaryNavyButton(
-                            text = stringResource(R.string.quiz_retake),
-                            icon = Icons.Rounded.Replay,
-                            onClick = { resetQuiz() },
-                            testTag = "quiz_retake_button_pass",
-                        )
-                    }
+                    PrimaryOrangeButton(
+                        text = stringResource(R.string.quiz_continue_signature),
+                        icon = Icons.Rounded.Draw,
+                        onClick = { onProceedToSignature(correctCount, total) },
+                        testTag = "quiz_continue_signature_button",
+                    )
+                    PrimaryNavyButton(
+                        text = stringResource(R.string.quiz_retake),
+                        icon = Icons.Rounded.Replay,
+                        onClick = { resetQuiz() },
+                        testTag = "quiz_retake_button",
+                    )
                 }
             }
         }

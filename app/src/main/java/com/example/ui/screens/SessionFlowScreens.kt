@@ -1,0 +1,636 @@
+package com.example.ui.screens
+
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.local.SessionWithParticipants
+import com.example.data.local.WorkerEntity
+import com.example.data.model.Course
+import com.example.data.model.ParticipantStatus
+import com.example.ui.ActiveParticipantEntry
+import com.example.ui.ActiveSessionDraft
+import com.example.ui.components.LegalDisclaimerCard
+import com.example.ui.components.PrimaryNavyButton
+import com.example.ui.components.PrimaryOrangeButton
+import com.example.ui.components.SecondaryOutlinedButton
+import com.example.ui.components.SignaturePad
+import com.example.ui.components.SignatureStroke
+import com.example.ui.components.StatusBadge
+import com.example.ui.components.renderSignatureBitmap
+import com.example.ui.theme.ObraSeguraTokens
+import com.example.util.ExportHelper
+import com.example.util.LocaleHelper
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SessionSetupScreen(
+    course: Course,
+    languageCode: String,
+    activeWorkers: List<WorkerEntity>,
+    onQuickAddWorker: (fullName: String, trade: String, onAdded: (Long) -> Unit) -> Unit,
+    onStartTurns: (jobSite: String, selectedWorkers: List<WorkerEntity>) -> Unit,
+    onBack: () -> Unit,
+) {
+    var jobSite by rememberSaveable { mutableStateOf("") }
+    val selectedIds = remember { mutableStateListOf<Long>() }
+    var showAddWorkerDialog by remember { mutableStateOf(false) }
+    var showError by remember { mutableStateOf(false) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                title = {
+                    Column {
+                        Text(stringResource(R.string.session_setup_title), style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            course.title.get(languageCode),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.size(56.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                OutlinedTextField(
+                    value = jobSite,
+                    onValueChange = { jobSite = it },
+                    label = { Text(stringResource(R.string.session_jobsite_label)) },
+                    placeholder = { Text(stringResource(R.string.session_jobsite_hint)) },
+                    leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("session_jobsite_input"),
+                )
+
+                Text(
+                    text = stringResource(R.string.session_select_hint),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                SecondaryOutlinedButton(
+                    text = stringResource(R.string.attendance_add_worker_quick),
+                    icon = Icons.Rounded.PersonAdd,
+                    onClick = { showAddWorkerDialog = true },
+                    testTag = "session_quick_add_worker_button",
+                )
+
+                if (activeWorkers.isEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = ObraSeguraTokens.colors.warningContainer,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.attendance_no_workers),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = ObraSeguraTokens.colors.onWarningContainer,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                } else {
+                    activeWorkers.forEach { worker ->
+                        val checked = selectedIds.contains(worker.id)
+                        Surface(
+                            onClick = {
+                                if (checked) selectedIds.remove(worker.id) else selectedIds.add(worker.id)
+                                showError = false
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 60.dp)
+                                .testTag("session_worker_${worker.id}"),
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (checked) 2.dp else 1.dp,
+                                color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = null)
+                                Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                                    Text(worker.fullName, style = MaterialTheme.typography.titleMedium)
+                                    Text(worker.trade, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (showError) {
+                    Text(
+                        text = stringResource(R.string.session_error_no_worker),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                PrimaryOrangeButton(
+                    text = stringResource(R.string.session_start_individual, selectedIds.size),
+                    icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                    onClick = {
+                        val chosen = activeWorkers.filter { selectedIds.contains(it.id) }
+                        if (chosen.isEmpty()) showError = true else onStartTurns(jobSite, chosen)
+                    },
+                    testTag = "session_start_turns_button",
+                )
+            }
+        }
+    }
+
+    if (showAddWorkerDialog) {
+        WorkerEditorDialog(
+            initialName = "",
+            initialTrade = "",
+            isEditing = false,
+            onDismiss = { showAddWorkerDialog = false },
+            onConfirm = { name, trade ->
+                onQuickAddWorker(name, trade) { id ->
+                    if (!selectedIds.contains(id)) selectedIds.add(id)
+                }
+                showAddWorkerDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+fun WorkerHandoffScreen(
+    worker: ActiveParticipantEntry,
+    turnIndex: Int,
+    totalWorkers: Int,
+    onStartQuiz: () -> Unit,
+    onAttendedOnlySign: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.secondary,
+                ) {
+                    Text(
+                        text = stringResource(R.string.handoff_badge, turnIndex + 1, totalWorkers),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSecondary,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(54.dp),
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.handoff_title, worker.workerName),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                )
+
+                Text(
+                    text = stringResource(R.string.handoff_subtitle, worker.workerTrade),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                PrimaryOrangeButton(
+                    text = stringResource(R.string.handoff_start_quiz),
+                    icon = Icons.Rounded.Quiz,
+                    onClick = onStartQuiz,
+                    testTag = "handoff_quiz_button",
+                )
+
+                SecondaryOutlinedButton(
+                    text = stringResource(R.string.handoff_skip_to_sign),
+                    icon = Icons.Rounded.Draw,
+                    onClick = onAttendedOnlySign,
+                    testTag = "handoff_attended_only_button",
+                )
+
+                SecondaryOutlinedButton(
+                    text = stringResource(R.string.action_back),
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    onClick = onBack,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IndividualSignatureScreen(
+    worker: ActiveParticipantEntry,
+    isLastWorker: Boolean,
+    onSaveSignature: (Bitmap, onError: () -> Unit) -> Unit,
+    onBack: () -> Unit,
+) {
+    val strokes = remember { mutableStateListOf<SignatureStroke>() }
+    var canvasWidth by remember { mutableFloatStateOf(800f) }
+    var canvasHeight by remember { mutableFloatStateOf(400f) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    val noSigError = stringResource(R.string.attendance_error_no_signature)
+    val genericError = stringResource(R.string.error_generic)
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                title = { Text(stringResource(R.string.sig_title), style = MaterialTheme.typography.titleLarge) },
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.size(56.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sig_worker_header, worker.workerName, worker.workerTrade),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        StatusBadge(status = worker.status)
+                        Text(
+                            text = if (worker.quizCompleted && worker.totalQuestions > 0) {
+                                stringResource(
+                                    R.string.sig_score_line,
+                                    worker.correctAnswers,
+                                    worker.totalQuestions,
+                                    worker.scorePercent,
+                                )
+                            } else {
+                                stringResource(R.string.sig_attended_only_line)
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+
+                SignaturePad(
+                    strokes = strokes,
+                    onStrokeStart = { start ->
+                        strokes.add(SignatureStroke(listOf(start)))
+                        errorMsg = null
+                    },
+                    onStrokeMove = { pt ->
+                        val lastIdx = strokes.lastIndex
+                        if (lastIdx >= 0) {
+                            val current = strokes[lastIdx]
+                            strokes[lastIdx] = current.copy(points = current.points + pt)
+                        }
+                    },
+                    onSizeChanged = { w, h ->
+                        canvasWidth = w
+                        canvasHeight = h
+                    },
+                )
+
+                SecondaryOutlinedButton(
+                    text = stringResource(R.string.attendance_signature_clear),
+                    icon = Icons.Rounded.Clear,
+                    enabled = strokes.isNotEmpty(),
+                    onClick = { strokes.clear() },
+                    testTag = "signature_clear_button",
+                )
+
+                errorMsg?.let {
+                    Text(it, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.error)
+                }
+
+                PrimaryOrangeButton(
+                    text = stringResource(
+                        if (isLastWorker) R.string.sig_confirm_finish else R.string.sig_confirm_next,
+                    ),
+                    icon = Icons.Rounded.CheckCircle,
+                    enabled = !isSaving,
+                    onClick = {
+                        if (strokes.isEmpty()) {
+                            errorMsg = noSigError
+                        } else {
+                            isSaving = true
+                            val bmp = renderSignatureBitmap(
+                                strokes = strokes.toList(),
+                                canvasWidth = canvasWidth,
+                                canvasHeight = canvasHeight,
+                            )
+                            onSaveSignature(bmp) {
+                                isSaving = false
+                                errorMsg = genericError
+                            }
+                        }
+                    },
+                    testTag = "signature_confirm_button",
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SessionSummaryScreen(
+    draft: ActiveSessionDraft,
+    course: Course,
+    savedSession: SessionWithParticipants?,
+    languageCode: String,
+    onSaveSession: (onError: () -> Unit) -> Unit,
+    onDoneHome: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    val genericError = stringResource(R.string.error_generic)
+    val exportError = stringResource(R.string.records_export_error)
+    val shareTitle = stringResource(R.string.records_share_chooser)
+
+    // Back after saving always goes straight to Home (prevents duplicate saves).
+    BackHandler(enabled = savedSession != null) {
+        onDoneHome()
+    }
+
+    val passedCount = draft.participants.count { it.status == ParticipantStatus.PASSED }
+    val failedCount = draft.participants.count { it.status == ParticipantStatus.FAILED }
+    val attendedCount = draft.participants.count { it.status == ParticipantStatus.ATTENDED_ONLY }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                title = { Text(stringResource(R.string.summary_title), style = MaterialTheme.typography.titleLarge) },
+                navigationIcon = {
+                    if (savedSession != null) {
+                        IconButton(onClick = onDoneHome, modifier = Modifier.size(56.dp)) {
+                            Icon(Icons.Rounded.Home, contentDescription = stringResource(R.string.summary_go_home))
+                        }
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (savedSession != null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = ObraSeguraTokens.colors.successContainer,
+                        border = BorderStroke(2.dp, ObraSeguraTokens.colors.success),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Rounded.CheckCircle, null, tint = ObraSeguraTokens.colors.success, modifier = Modifier.size(48.dp))
+                            Text(stringResource(R.string.summary_saved_title), style = MaterialTheme.typography.headlineSmall, color = ObraSeguraTokens.colors.onSuccessContainer)
+                            Text(stringResource(R.string.summary_saved_body), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+
+                Text(course.title.get(languageCode), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    stringResource(R.string.summary_counts, passedCount, failedCount, attendedCount),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                )
+
+                draft.participants.forEach { p ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(p.workerName, style = MaterialTheme.typography.titleMedium)
+                                Text(p.workerTrade, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (p.quizCompleted && p.totalQuestions > 0) {
+                                    Text("${p.correctAnswers}/${p.totalQuestions} (${p.scorePercent}%)", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            StatusBadge(status = p.status)
+                        }
+                    }
+                }
+
+                LegalDisclaimerCard()
+
+                errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge) }
+
+                if (savedSession == null) {
+                    PrimaryOrangeButton(
+                        text = stringResource(R.string.summary_save_button),
+                        icon = Icons.Rounded.Save,
+                        enabled = !isSaving,
+                        onClick = {
+                            isSaving = true
+                            errorMsg = null
+                            onSaveSession {
+                                isSaving = false
+                                errorMsg = genericError
+                            }
+                        },
+                        testTag = "summary_save_session_button",
+                    )
+                } else {
+                    PrimaryOrangeButton(
+                        text = stringResource(R.string.summary_share_pdf),
+                        icon = Icons.Rounded.PictureAsPdf,
+                        onClick = {
+                            scope.launch {
+                                val localizedCtx = LocaleHelper.createLocalizedContext(context, languageCode)
+                                ExportHelper.generateSessionPdf(localizedCtx, savedSession, languageCode)
+                                    .onSuccess { pdf ->
+                                        ExportHelper.shareFile(context, pdf, "application/pdf", shareTitle)
+                                    }
+                                    .onFailure { errorMsg = exportError }
+                            }
+                        },
+                        testTag = "summary_share_pdf_button",
+                    )
+                    PrimaryNavyButton(
+                        text = stringResource(R.string.summary_go_home),
+                        icon = Icons.Rounded.Home,
+                        onClick = onDoneHome,
+                        testTag = "summary_home_button",
+                    )
+                }
+            }
+        }
+    }
+}

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -19,11 +20,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.FilterAltOff
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,11 +45,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.local.TrainingRecordEntity
+import com.example.data.local.SessionWithParticipants
 import com.example.data.local.WorkerEntity
 import com.example.data.model.Course
+import com.example.data.model.ParticipantStatus
 import com.example.ui.components.PrimaryNavyButton
 import com.example.ui.components.SecondaryOutlinedButton
+import com.example.ui.components.StatusBadge
 import com.example.ui.theme.ObraSeguraTokens
 import com.example.util.ExportHelper
 import com.example.util.LocaleHelper
@@ -59,7 +62,7 @@ private enum class DateRangeFilter { ALL, TODAY, DAYS_7, DAYS_30 }
 
 @Composable
 fun RecordsScreen(
-    records: List<TrainingRecordEntity>,
+    sessions: List<SessionWithParticipants>,
     courses: List<Course>,
     workers: List<WorkerEntity>,
     languageCode: String,
@@ -75,7 +78,7 @@ fun RecordsScreen(
     var workerFilterId by remember { mutableStateOf<Long?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    val filteredRecords = remember(records, dateFilter, courseFilterId, workerFilterId) {
+    val filteredSessions = remember(sessions, dateFilter, courseFilterId, workerFilterId) {
         val now = System.currentTimeMillis()
         val startOfToday = Calendar.getInstance().apply {
             timeInMillis = now
@@ -85,15 +88,16 @@ fun RecordsScreen(
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
 
-        records.filter { rec ->
+        sessions.filter { swp ->
+            val s = swp.session
             val dateOk = when (dateFilter) {
                 DateRangeFilter.ALL -> true
-                DateRangeFilter.TODAY -> rec.completedAtMillis >= startOfToday
-                DateRangeFilter.DAYS_7 -> rec.completedAtMillis >= now - 7L * 24 * 60 * 60 * 1000
-                DateRangeFilter.DAYS_30 -> rec.completedAtMillis >= now - 30L * 24 * 60 * 60 * 1000
+                DateRangeFilter.TODAY -> s.createdAtMillis >= startOfToday
+                DateRangeFilter.DAYS_7 -> s.createdAtMillis >= now - 7L * 24 * 60 * 60 * 1000
+                DateRangeFilter.DAYS_30 -> s.createdAtMillis >= now - 30L * 24 * 60 * 60 * 1000
             }
-            val courseOk = courseFilterId == null || rec.courseId == courseFilterId
-            val workerOk = workerFilterId == null || rec.workerIds().contains(workerFilterId)
+            val courseOk = courseFilterId == null || s.courseId == courseFilterId
+            val workerOk = workerFilterId == null || swp.participants.any { it.workerId == workerFilterId }
             dateOk && courseOk && workerOk
         }
     }
@@ -120,7 +124,7 @@ fun RecordsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.records_title),
                             style = MaterialTheme.typography.headlineMedium,
@@ -137,7 +141,7 @@ fun RecordsScreen(
                         color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Text(
-                            text = stringResource(R.string.records_count_label, filteredRecords.size),
+                            text = stringResource(R.string.records_count_label, filteredSessions.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -159,21 +163,25 @@ fun RecordsScreen(
                         selected = dateFilter == DateRangeFilter.ALL,
                         onClick = { dateFilter = DateRangeFilter.ALL },
                         label = { Text(stringResource(R.string.records_filter_all)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
                     )
                     FilterChip(
                         selected = dateFilter == DateRangeFilter.TODAY,
                         onClick = { dateFilter = DateRangeFilter.TODAY },
                         label = { Text(stringResource(R.string.records_filter_date_today)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
                     )
                     FilterChip(
                         selected = dateFilter == DateRangeFilter.DAYS_7,
                         onClick = { dateFilter = DateRangeFilter.DAYS_7 },
                         label = { Text(stringResource(R.string.records_filter_date_7days)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
                     )
                     FilterChip(
                         selected = dateFilter == DateRangeFilter.DAYS_30,
                         onClick = { dateFilter = DateRangeFilter.DAYS_30 },
                         label = { Text(stringResource(R.string.records_filter_date_30days)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
 
@@ -192,12 +200,14 @@ fun RecordsScreen(
                             selected = courseFilterId == null,
                             onClick = { courseFilterId = null },
                             label = { Text(stringResource(R.string.records_filter_all)) },
+                            modifier = Modifier.heightIn(min = 48.dp),
                         )
                         courses.forEach { course ->
                             FilterChip(
                                 selected = courseFilterId == course.id,
                                 onClick = { courseFilterId = course.id },
                                 label = { Text(course.title.get(languageCode)) },
+                                modifier = Modifier.heightIn(min = 48.dp),
                             )
                         }
                     }
@@ -218,12 +228,14 @@ fun RecordsScreen(
                             selected = workerFilterId == null,
                             onClick = { workerFilterId = null },
                             label = { Text(stringResource(R.string.records_filter_all)) },
+                            modifier = Modifier.heightIn(min = 48.dp),
                         )
                         workers.forEach { worker ->
                             FilterChip(
                                 selected = workerFilterId == worker.id,
                                 onClick = { workerFilterId = worker.id },
                                 label = { Text(worker.fullName) },
+                                modifier = Modifier.heightIn(min = 48.dp),
                             )
                         }
                     }
@@ -236,7 +248,9 @@ fun RecordsScreen(
                             courseFilterId = null
                             workerFilterId = null
                         },
-                        modifier = Modifier.testTag("records_clear_filters_button"),
+                        modifier = Modifier
+                            .heightIn(min = 56.dp)
+                            .testTag("records_clear_filters_button"),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.FilterAltOff,
@@ -253,12 +267,12 @@ fun RecordsScreen(
                 SecondaryOutlinedButton(
                     text = stringResource(R.string.records_export_csv),
                     icon = Icons.Rounded.TableChart,
-                    enabled = filteredRecords.isNotEmpty(),
+                    enabled = filteredSessions.isNotEmpty(),
                     onClick = {
                         scope.launch {
                             errorMsg = null
                             val localizedCtx = LocaleHelper.createLocalizedContext(context, languageCode)
-                            ExportHelper.generateCsv(localizedCtx, filteredRecords, languageCode)
+                            ExportHelper.generateCsv(localizedCtx, filteredSessions, languageCode)
                                 .onSuccess { csv ->
                                     ExportHelper.shareFile(
                                         context = context,
@@ -283,7 +297,7 @@ fun RecordsScreen(
             }
         }
 
-        if (filteredRecords.isEmpty()) {
+        if (filteredSessions.isEmpty()) {
             item {
                 Surface(
                     modifier = Modifier
@@ -302,12 +316,17 @@ fun RecordsScreen(
                 }
             }
         } else {
-            items(filteredRecords, key = { it.id }) { record ->
+            items(filteredSessions, key = { it.session.id }) { swp ->
+                val session = swp.session
+                val passedCount = swp.participants.count { it.participantStatus == ParticipantStatus.PASSED }
+                val failedCount = swp.participants.count { it.participantStatus == ParticipantStatus.FAILED }
+                val attendedCount = swp.participants.count { it.participantStatus == ParticipantStatus.ATTENDED_ONLY }
+
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 600.dp)
-                        .testTag("record_card_${record.id}"),
+                        .testTag("record_card_${session.id}"),
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -316,70 +335,119 @@ fun RecordsScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = record.localizedCourseTitle(languageCode),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = ObraSeguraTokens.colors.successContainer,
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = null,
-                                        tint = ObraSeguraTokens.colors.success,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Text(
-                                        text = "${record.scorePercent}%",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = ObraSeguraTokens.colors.onSuccessContainer,
-                                    )
-                                }
-                            }
-                        }
-
                         Text(
-                            text = LocaleHelper.formatDateTime(record.completedAtMillis, languageCode),
+                            text = session.localizedCourseTitle(languageCode),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = LocaleHelper.formatDateTime(session.createdAtMillis, languageCode),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
 
+                        if (session.supervisorName.isNotBlank()) {
+                            Text(
+                                text = "${stringResource(R.string.pdf_supervisor_label)} ${session.supervisorName}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        if (session.jobSite.isNotBlank()) {
+                            Text(
+                                text = "${stringResource(R.string.pdf_jobsite_label)} ${session.jobSite}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        val talkLang = if (session.talkLanguage == "en") {
+                            stringResource(R.string.onboarding_lang_en)
+                        } else {
+                            stringResource(R.string.onboarding_lang_es)
+                        }
                         Text(
-                            text = "${stringResource(R.string.records_attendees_label)} ${
-                                record.workerNames().joinToString(", ")
-                            }",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            text = "${stringResource(R.string.pdf_talk_language_label)} $talkLang",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+
+                        if (session.isLegacyGroup) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ObraSeguraTokens.colors.warningContainer,
+                                border = BorderStroke(1.dp, ObraSeguraTokens.colors.warning),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        tint = ObraSeguraTokens.colors.onWarningContainer,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.legacy_group_label),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = ObraSeguraTokens.colors.onWarningContainer,
+                                    )
+                                }
+                            }
+                        }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Draw,
+                                imageVector = Icons.Rounded.Groups,
                                 contentDescription = null,
-                                tint = ObraSeguraTokens.colors.success,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = stringResource(R.string.records_signature_saved),
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                color = ObraSeguraTokens.colors.success,
+                                text = stringResource(
+                                    R.string.summary_counts,
+                                    passedCount,
+                                    failedCount,
+                                    attendedCount,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
                             )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = stringResource(R.string.records_attendees_label, swp.participants.size),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            swp.participants.forEach { p ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text(
+                                            text = if (p.workerTrade.isNotBlank()) "${p.workerName} (${p.workerTrade})" else p.workerName,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        if (p.participantStatus != ParticipantStatus.ATTENDED_ONLY && p.totalQuestions > 0) {
+                                            Text(
+                                                text = "${p.correctAnswers}/${p.totalQuestions} (${p.scorePercent}%)",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    StatusBadge(status = p.participantStatus)
+                                }
+                            }
                         }
 
                         PrimaryNavyButton(
@@ -389,7 +457,7 @@ fun RecordsScreen(
                                 scope.launch {
                                     errorMsg = null
                                     val localizedCtx = LocaleHelper.createLocalizedContext(context, languageCode)
-                                    ExportHelper.generateRecordPdf(localizedCtx, record, languageCode)
+                                    ExportHelper.generateSessionPdf(localizedCtx, swp, languageCode)
                                         .onSuccess { pdf ->
                                             ExportHelper.shareFile(
                                                 context = context,
@@ -401,7 +469,7 @@ fun RecordsScreen(
                                         .onFailure { errorMsg = exportError }
                                 }
                             },
-                            testTag = "record_pdf_${record.id}",
+                            testTag = "record_pdf_${session.id}",
                         )
                     }
                 }

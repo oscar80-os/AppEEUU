@@ -43,6 +43,9 @@ class CourseRepository(private val context: Context) {
         icon = obj.optString("icon", "shield"),
         durationMinutes = obj.optInt("durationMinutes", 5),
         isDraft = obj.optBoolean("isDraft", true),
+        version = obj.optString("version", ""),
+        reviewDate = obj.optString("reviewDate", ""),
+        reviewerName = obj.optString("reviewerName", ""),
         draftNotice = parseLocalizedText(obj.getJSONObject("draftNotice")),
         title = parseLocalizedText(obj.getJSONObject("title")),
         summary = parseLocalizedText(obj.getJSONObject("summary")),
@@ -53,11 +56,13 @@ class CourseRepository(private val context: Context) {
     private fun parseCards(array: JSONArray): List<LessonCard> = buildList {
         for (i in 0 until array.length()) {
             val item = array.getJSONObject(i)
+            val emergencyObj = item.optJSONObject("emergencyNote")
             add(
                 LessonCard(
                     title = parseLocalizedText(item.getJSONObject("title")),
                     body = parseLocalizedText(item.getJSONObject("body")),
-                    imageKey = item.optString("imageKey", "falls"),
+                    imageKey = item.optString("imageKey", "ill_fall_1_look"),
+                    emergencyNote = emergencyObj?.let { parseLocalizedText(it) },
                 ),
             )
         }

@@ -27,12 +27,19 @@
     <string name="label_loading">Cargando…</string>
     <string name="error_generic">Ocurrió un problema. Intente de nuevo.</string>
 
+    <!-- Statuses & Legacy -->
+    <string name="status_passed">Aprobado</string>
+    <string name="status_failed">No aprobado</string>
+    <string name="status_attended_only">Solo asistió</string>
+    <string name="legacy_group_label">Firma y evaluación grupal</string>
+    <string name="emergency_911_title">Emergencia: llame al 911</string>
+
     <!-- Legal -->
     <string name="legal_disclaimer">Material educativo de apoyo. No reemplaza la capacitación específica del puesto ni las obligaciones del empleador.</string>
     <string name="legal_doc_title">Constancia de participación</string>
     <string name="legal_doc_subtitle">Registro interno de charla de seguridad</string>
     <string name="legal_privacy_title">Privacidad y datos locales</string>
-    <string name="legal_privacy_body">Esta app funciona completamente sin internet. Todos los datos se guardan solo en este teléfono. No pedimos número de Seguro Social, fecha de nacimiento, estatus migratorio, datos de salud ni ubicación. No incluye publicidad ni rastreadores.</string>
+    <string name="legal_privacy_body">Esta app funciona completamente sin internet. No tiene cuentas en la nube, anuncios ni rastreadores. Los trabajadores (solo nombre y oficio), sesiones, resultados y firmas se guardan únicamente en este teléfono. La copia automática de Android y la transferencia entre dispositivos están desactivadas. El PIN y el código de recuperación se protegen con sal aleatoria y PBKDF2; los respaldos manuales se cifran con AES-GCM usando su contraseña. Al compartir un PDF, CSV o respaldo, ese archivo sale de la app hacia la aplicación o lugar que usted elija. Nunca pedimos Seguro Social, fecha de nacimiento, estatus migratorio, datos de salud ni ubicación GPS.</string>
     <string name="legal_notice_title">Aviso legal</string>
     <string name="legal_notice_body">Esta app es una herramienta educativa de apoyo creada para pequeñas cuadrillas. No está afiliada, aprobada, autorizada ni certificada por ninguna agencia gubernamental ni sustituye programas formales de capacitación o las obligaciones del empleador. Cada curso está marcado como borrador pendiente de revisión por un experto en seguridad.</string>
 
@@ -45,22 +52,35 @@
 
     <!-- Onboarding -->
     <string name="onboarding_step_counter">Paso %1$d de 3</string>
-    <string name="onboarding_skip">Saltar</string>
     <string name="onboarding_step1_title">Seguridad clara en minutos</string>
-    <string name="onboarding_step1_body">Dé charlas cortas en español o inglés, evalúe al equipo y guarde la asistencia firmada. Todo funciona sin internet.</string>
+    <string name="onboarding_step1_body">Dé charlas cortas en español o inglés, evalúe y haga firmar a cada trabajador por separado. Todo funciona sin internet.</string>
     <string name="onboarding_step2_title">Elija su idioma</string>
     <string name="onboarding_step2_body">Puede cambiar el idioma en cualquier momento desde Ajustes.</string>
     <string name="onboarding_lang_es">Español (latino)</string>
+    <string name="onboarding_lang_es_sub">Predeterminado • Latinoamérica</string>
     <string name="onboarding_lang_en">English</string>
+    <string name="onboarding_lang_en_sub">Cambiar toda la app a inglés</string>
     <string name="onboarding_step3_title">Datos de su empresa</string>
-    <string name="onboarding_step3_body">Este nombre aparecerá en cada constancia de participación. También cree un PIN de supervisor de 4 dígitos para proteger Equipo, Registros y Ajustes.</string>
+    <string name="onboarding_step3_body">Este nombre aparecerá en cada constancia. También cree un PIN de supervisor de 6 dígitos para proteger Equipo, Registros y Ajustes.</string>
     <string name="onboarding_company_label">Nombre de la empresa</string>
     <string name="onboarding_company_hint">Ej. Construcciones Morales</string>
     <string name="onboarding_company_error">Escriba el nombre de su empresa.</string>
-    <string name="onboarding_pin_label">PIN del supervisor (4 dígitos)</string>
-    <string name="onboarding_pin_hint">Ej. 1234</string>
-    <string name="onboarding_pin_error">Use exactamente 4 números.</string>
+    <string name="onboarding_supervisor_label">Nombre del supervisor</string>
+    <string name="onboarding_supervisor_hint">Ej. Carlos Rivera</string>
+    <string name="onboarding_pin_label">PIN del supervisor (6 dígitos)</string>
+    <string name="onboarding_pin_hint">Ej. 482913</string>
+    <string name="onboarding_pin_error">Use exactamente 6 números.</string>
+    <string name="onboarding_pin_legacy_error">Ingrese su PIN actual de 4 o 6 dígitos.</string>
     <string name="onboarding_finish">Comenzar a usar Obra Segura</string>
+
+    <!-- Recovery Code -->
+    <string name="recovery_title">Guarde su código de recuperación</string>
+    <string name="recovery_body">Este código se muestra una sola vez. Anótelo en un lugar seguro: le servirá si olvida su PIN del supervisor.</string>
+    <string name="recovery_button">Ya lo guardé</string>
+    <string name="recovery_use_link">Olvidé mi PIN</string>
+    <string name="recovery_enter_title">Recuperar acceso</string>
+    <string name="recovery_enter_label">Código de recuperación</string>
+    <string name="recovery_invalid">Código inválido. Verifique e intente de nuevo.</string>
 
     <!-- Home -->
     <string name="home_greeting">Hola, %1$s</string>
@@ -68,38 +88,64 @@
     <string name="home_start_talk">Iniciar charla</string>
     <string name="home_progress_title">Avance del equipo</string>
     <string name="home_progress_workers">Trabajadores activos</string>
-    <string name="home_progress_records">Constancias guardadas</string>
-    <string name="home_progress_courses">Cursos completados</string>
+    <string name="home_progress_pending">Con cursos pendientes</string>
+    <string name="home_progress_records">Sesiones guardadas</string>
+    <string name="home_progress_courses">Cursos con aprobados</string>
+    <string name="home_backup_reminder_title">Recuerde hacer un respaldo</string>
+    <string name="home_backup_reminder_body">Han pasado más de 30 días desde su último respaldo cifrado. Puede crear uno en Ajustes.</string>
+    <string name="home_backup_reminder_action">Ir a Ajustes</string>
     <string name="home_quick_actions">Accesos rápidos</string>
     <string name="home_view_courses">Ver todos los cursos</string>
     <string name="home_manage_team">Administrar equipo</string>
     <string name="home_view_records">Ver registros y PDF</string>
-    <string name="home_recent_title">Últimas constancias</string>
-    <string name="home_recent_empty">Aún no hay constancias. Inicie su primera charla para guardar asistencia y firma.</string>
+    <string name="home_recent_title">Últimas sesiones</string>
+    <string name="home_recent_empty">Aún no hay sesiones guardadas. Inicie su primera charla para registrar cada trabajador y su firma.</string>
+    <string name="home_resume_draft_title">Charla en progreso</string>
+    <string name="home_resume_draft_body">Tiene una sesión sin guardar (%1$d de %2$d trabajadores listos).</string>
+    <string name="home_resume_draft_action">Continuar charla</string>
+    <string name="home_resume_draft_discard">Descartar</string>
 
     <!-- Courses -->
     <string name="courses_title">Cursos de seguridad</string>
-    <string name="courses_subtitle">Elija un tema para la charla de hoy</string>
+    <string name="courses_subtitle">Elija un tema para la charla grupal</string>
     <string name="courses_status_not_started">Sin iniciar</string>
-    <string name="courses_status_completed">Completado (%1$d)</string>
-    <string name="courses_start_button">Abrir curso</string>
+    <string name="courses_status_completed">%1$d aprobados</string>
+    <string name="courses_start_button">Iniciar lección en grupo</string>
+    <string name="courses_repeat_button">Repetir charla</string>
     <string name="courses_empty">No se encontraron cursos locales.</string>
 
     <!-- Lesson -->
-    <string name="lesson_title">Lección</string>
+    <string name="lesson_title">Lección en grupo</string>
     <string name="lesson_card_progress">Tarjeta %1$d de %2$d</string>
     <string name="lesson_listen">Escuchar</string>
     <string name="lesson_stop">Detener voz</string>
     <string name="lesson_tts_unavailable">La lectura en voz alta no está disponible en este teléfono.</string>
     <string name="lesson_prev_card">Anterior</string>
     <string name="lesson_next_card">Siguiente</string>
-    <string name="lesson_go_quiz">Ir a la evaluación</string>
-    <string name="lesson_image_cd">Ilustración de la tarjeta %1$d</string>
+    <string name="lesson_go_select_workers">Elegir asistentes</string>
+    <string name="lesson_image_cd">Ilustración educativa: %1$s</string>
+
+    <!-- Session Setup (Select Workers) -->
+    <string name="session_setup_title">Elegir asistentes</string>
+    <string name="session_jobsite_label">Lugar de la obra (opcional, sin GPS)</string>
+    <string name="session_jobsite_hint">Ej. Obra Norte, calle 5</string>
+    <string name="session_select_hint">Marque quiénes tomaron la charla. Cada trabajador tendrá su propia evaluación y firma.</string>
+    <string name="session_start_individual">Iniciar turnos individuales (%1$d)</string>
+    <string name="session_error_no_worker">Seleccione al menos un trabajador.</string>
+
+    <!-- Hand-off Screen -->
+    <string name="handoff_badge">Turno %1$d de %2$d</string>
+    <string name="handoff_title">Pase el teléfono a %1$s</string>
+    <string name="handoff_subtitle">Oficio: %1$s</string>
+    <string name="handoff_start_quiz">Responder evaluación y firmar</string>
+    <string name="handoff_skip_to_sign">Solo asistió (firmar sin evaluación)</string>
 
     <!-- Quiz -->
-    <string name="quiz_title">Evaluación</string>
+    <string name="quiz_title">Evaluación individual</string>
     <string name="quiz_question_progress">Pregunta %1$d de %2$d</string>
-    <string name="quiz_pass_rule">Se aprueba con 80 % (4 de 5 correctas). Puede repetir si lo necesita.</string>
+    <string name="quiz_pass_rule">Se aprueba con 80 % (4 de 5 correctas). Las opciones cambian de orden en cada intento.</string>
+    <string name="quiz_listen_question">Escuchar pregunta y opciones</string>
+    <string name="quiz_listen_explanation">Escuchar explicación</string>
     <string name="quiz_correct_badge">¡Respuesta correcta!</string>
     <string name="quiz_wrong_badge">Revise la respuesta</string>
     <string name="quiz_next_question">Siguiente pregunta</string>
@@ -107,36 +153,39 @@
     <string name="quiz_result_title_pass">¡Aprobado!</string>
     <string name="quiz_result_title_fail">No alcanzó el 80 %</string>
     <string name="quiz_result_score">Puntaje: %1$d de %2$d (%3$d %%)</string>
-    <string name="quiz_result_pass_msg">Excelente trabajo. Ahora registre la asistencia y firme la constancia.</string>
-    <string name="quiz_result_fail_msg">Repase las tarjetas si lo desea y vuelva a intentar la evaluación.</string>
+    <string name="quiz_result_pass_msg">Ahora firme con el dedo para guardar su resultado individual.</string>
+    <string name="quiz_result_fail_msg">Puede repetir su intento o firmar como "No aprobado".</string>
     <string name="quiz_retake">Repetir evaluación</string>
-    <string name="quiz_review_lesson">Repasar lección</string>
-    <string name="quiz_continue_attendance">Pasar a asistencia y firma</string>
+    <string name="quiz_continue_signature">Pasar a firma</string>
+    <string name="quiz_missing_warning">Debe completar la evaluación o elegir Solo asistió.</string>
 
-    <!-- Attendance -->
-    <string name="attendance_title">Asistencia y firma</string>
-    <string name="attendance_course_label">Curso: %1$s</string>
-    <string name="attendance_score_label">Resultado: %1$d %% (Aprobado)</string>
-    <string name="attendance_datetime_label">Fecha y hora automática</string>
-    <string name="attendance_select_worker_title">1. Seleccione trabajadores</string>
-    <string name="attendance_add_worker_quick">Agregar trabajador rápido</string>
-    <string name="attendance_no_workers">No hay trabajadores guardados todavía. Agregue uno arriba para registrar su asistencia.</string>
-    <string name="attendance_signature_title">2. Firma del trabajador o representante</string>
+    <!-- Individual Signature -->
+    <string name="sig_title">Firma individual</string>
+    <string name="sig_worker_header">%1$s • %2$s</string>
+    <string name="sig_score_line">Resultado: %1$d/%2$d (%3$d %%)</string>
+    <string name="sig_attended_only_line">No realizó evaluación (quedará como Solo asistió).</string>
     <string name="attendance_signature_hint">Firme aquí con el dedo</string>
     <string name="attendance_signature_clear">Borrar firma</string>
-    <string name="attendance_save_button">Guardar constancia</string>
-    <string name="attendance_error_no_worker">Seleccione al menos un trabajador.</string>
-    <string name="attendance_error_no_signature">Pida la firma con el dedo antes de guardar.</string>
-    <string name="attendance_saved_title">Constancia guardada</string>
-    <string name="attendance_saved_body">Se guardó el registro en este teléfono con fecha, hora y firma.</string>
-    <string name="attendance_export_pdf">Compartir PDF</string>
-    <string name="attendance_go_home">Volver al inicio</string>
-    <string name="attendance_selected_count">%1$d seleccionados</string>
+    <string name="attendance_error_no_signature">Pida la firma con el dedo antes de continuar.</string>
+    <string name="sig_confirm_next">Confirmar firma y siguiente</string>
+    <string name="sig_confirm_finish">Confirmar firma y ver resumen</string>
     <string name="attendance_signature_cd">Área para firmar con el dedo</string>
+    <string name="attendance_add_worker_quick">Agregar trabajador rápido</string>
+    <string name="attendance_no_workers">No hay trabajadores guardados todavía. Agregue uno arriba para empezar.</string>
+    <string name="attendance_selected_count">%1$d seleccionados</string>
+
+    <!-- Session Summary -->
+    <string name="summary_title">Resumen de la charla</string>
+    <string name="summary_saved_title">Sesión guardada</string>
+    <string name="summary_saved_body">Se guardó cada resultado y cada firma individual en este teléfono.</string>
+    <string name="summary_save_button">Guardar sesión completa</string>
+    <string name="summary_share_pdf">Compartir PDF</string>
+    <string name="summary_go_home">Volver al inicio</string>
+    <string name="summary_counts">%1$d aprobados • %2$d no aprobados • %3$d solo asistió</string>
 
     <!-- Team -->
     <string name="team_title">Equipo</string>
-    <string name="team_subtitle">Solo guardamos nombre y oficio</string>
+    <string name="team_subtitle">Solo guardamos nombre y oficio. Toque un trabajador para ver su avance.</string>
     <string name="team_add_button">Agregar trabajador</string>
     <string name="team_tab_active">Activos (%1$d)</string>
     <string name="team_tab_archived">Archivados (%1$d)</string>
@@ -157,10 +206,15 @@
     <string name="team_trade_painting">Pintura</string>
     <string name="team_trade_electrical">Ayudante eléctrico</string>
     <string name="team_trade_general">Ayudante general</string>
+    <string name="team_detail_approved">Cursos aprobados</string>
+    <string name="team_detail_pending">Cursos pendientes</string>
+    <string name="team_detail_last_date">Última fecha registrada: %1$s</string>
+    <string name="team_detail_none">Ninguno todavía</string>
+    <string name="team_card_tap_hint">Ver avance del trabajador</string>
 
     <!-- Records -->
     <string name="records_title">Registros</string>
-    <string name="records_subtitle">Filtre, exporte y comparta constancias</string>
+    <string name="records_subtitle">Filtre, exporte PDF multipágina y CSV</string>
     <string name="records_filter_all">Todos</string>
     <string name="records_filter_date">Fecha</string>
     <string name="records_filter_date_today">Hoy</string>
@@ -169,59 +223,92 @@
     <string name="records_filter_course">Curso</string>
     <string name="records_filter_worker">Trabajador</string>
     <string name="records_clear_filters">Quitar filtros</string>
-    <string name="records_export_csv">Exportar CSV</string>
+    <string name="records_export_csv">Exportar CSV (por trabajador)</string>
     <string name="records_export_pdf_item">PDF</string>
-    <string name="records_empty">No hay constancias que coincidan con el filtro.</string>
-    <string name="records_attendees_label">Asistentes:</string>
-    <string name="records_score_label">Puntaje: %1$d %%</string>
+    <string name="records_empty">No hay sesiones que coincidan con el filtro.</string>
+    <string name="records_attendees_label">Participantes (%1$d):</string>
     <string name="records_share_chooser">Compartir archivo</string>
     <string name="records_export_error">No se pudo crear el archivo para compartir.</string>
-    <string name="records_count_label">%1$d registros</string>
-    <string name="records_signature_saved">Firma guardada</string>
-    <string name="records_passed">Aprobado</string>
+    <string name="records_count_label">%1$d sesiones</string>
 
     <!-- Settings -->
     <string name="settings_title">Ajustes</string>
-    <string name="settings_company_section">Empresa</string>
-    <string name="settings_company_save">Guardar nombre</string>
-    <string name="settings_company_saved">Nombre actualizado.</string>
+    <string name="settings_company_section">Empresa y supervisor</string>
+    <string name="settings_company_save">Guardar datos</string>
+    <string name="settings_company_saved">Datos actualizados.</string>
     <string name="settings_language_section">Idioma</string>
     <string name="settings_font_section">Tamaño de letra</string>
     <string name="settings_font_normal">Normal (18 sp)</string>
     <string name="settings_font_large">Grande</string>
     <string name="settings_font_xlarge">Muy grande</string>
+    <string name="settings_reminder_section">Recordatorio opcional</string>
+    <string name="settings_reminder_desc">Recordatorio interno para repasar charlas. No es una exigencia legal.</string>
+    <string name="settings_reminder_off">Sin recordatorio</string>
+    <string name="settings_reminder_days">Cada %1$d días</string>
     <string name="settings_pin_section">PIN del supervisor</string>
-    <string name="settings_pin_description">Protege las secciones de Equipo, Registros y Ajustes.</string>
+    <string name="settings_pin_description">Protege Equipo, Registros y Ajustes con PIN de 6 dígitos.</string>
     <string name="settings_pin_change">Cambiar PIN</string>
-    <string name="settings_pin_new_label">Nuevo PIN (4 dígitos)</string>
+    <string name="settings_pin_current_label">PIN actual</string>
+    <string name="settings_pin_new_label">Nuevo PIN (6 dígitos)</string>
     <string name="settings_pin_confirm_label">Repita el nuevo PIN</string>
     <string name="settings_pin_mismatch">Los PIN no coinciden.</string>
     <string name="settings_pin_updated">PIN actualizado.</string>
+    <string name="settings_pin_wrong_current">PIN actual incorrecto.</string>
+    <string name="settings_backup_section">Respaldo cifrado</string>
+    <string name="settings_backup_desc">Guarde o restaure la base de datos y las firmas en un archivo cifrado (AES-GCM). Si olvida la contraseña, no es posible recuperar el respaldo.</string>
+    <string name="settings_backup_last">Último respaldo: %1$s</string>
+    <string name="settings_backup_create">Crear respaldo</string>
+    <string name="settings_backup_restore">Restaurar respaldo</string>
+    <string name="settings_backup_password_label">Contraseña de cifrado (mín. 6 caracteres)</string>
+    <string name="settings_backup_password_error">Use al menos 6 caracteres.</string>
+    <string name="settings_backup_created">Respaldo cifrado guardado.</string>
+    <string name="settings_backup_restored">Respaldo restaurado correctamente.</string>
+    <string name="settings_backup_invalid">No se pudo abrir el respaldo. Verifique la contraseña o el archivo.</string>
+    <string name="settings_backup_restore_confirm_title">¿Restaurar este respaldo?</string>
+    <string name="settings_backup_restore_confirm_body">El archivo es válido. Al restaurar se reemplazarán los trabajadores, sesiones y firmas actuales en este teléfono.</string>
+    <string name="settings_backup_restore_confirm_button">Sí, restaurar</string>
+    <string name="settings_backup_never">Todavía no</string>
+    <string name="settings_backup_working">Procesando respaldo cifrado…</string>
     <string name="settings_data_section">Datos del teléfono</string>
     <string name="settings_delete_all">Borrar todos los datos</string>
     <string name="settings_delete_confirm_title">¿Borrar todos los datos?</string>
-    <string name="settings_delete_confirm_body">Se eliminarán todos los trabajadores, constancias y firmas guardadas en este teléfono. Esta acción no se puede deshacer.</string>
+    <string name="settings_delete_confirm_body">Ingrese su PIN actual para confirmar. Se eliminarán todos los trabajadores, sesiones y firmas guardadas. Esta acción no se puede deshacer.</string>
     <string name="settings_delete_confirm_button">Sí, borrar todo</string>
-    <string name="settings_deleted_msg">Todos los datos fueron borrados.</string>
+    <string name="settings_about_section">Acerca de y soporte</string>
+    <string name="settings_version_label">Versión: %1$s</string>
+    <string name="settings_support_email">[TU CORREO]</string>
+    <string name="settings_support_label">Correo de soporte: %1$s</string>
+    <string name="settings_privacy_url">[TU ENLACE]</string>
+    <string name="settings_privacy_link_button">Abrir política de privacidad</string>
+    <string name="settings_privacy_link_placeholder">Configure el enlace real de política de privacidad antes de publicar.</string>
 
     <!-- PIN Gate -->
     <string name="pin_gate_title">Área del supervisor</string>
-    <string name="pin_gate_subtitle">Ingrese el PIN de 4 dígitos para entrar a %1$s.</string>
+    <string name="pin_gate_subtitle">Ingrese el PIN de %1$d dígitos para entrar a %2$s.</string>
+    <string name="pin_gate_legacy_notice">Su PIN anterior es de 4 dígitos. Ingréselo para crear un nuevo PIN de 6 dígitos.</string>
     <string name="pin_gate_error">PIN incorrecto. Intente de nuevo.</string>
+    <string name="pin_gate_locked">Demasiados intentos. Espere %1$d segundos.</string>
     <string name="pin_gate_backspace">Borrar dígito</string>
     <string name="pin_gate_dot_cd">Dígito %1$d ingresado</string>
     <string name="pin_gate_dot_empty_cd">Dígito %1$d vacío</string>
 
     <!-- PDF / CSV -->
     <string name="pdf_company_label">Empresa:</string>
-    <string name="pdf_course_label">Tema de la charla:</string>
-    <string name="pdf_date_label">Fecha y hora:</string>
-    <string name="pdf_score_label">Evaluación:</string>
-    <string name="pdf_passed_value">Aprobado (%1$d/%2$d - %3$d %%)</string>
-    <string name="pdf_participants_label">Participantes:</string>
-    <string name="pdf_signature_label">Firma registrada:</string>
-    <string name="pdf_draft_notice">Estado del contenido: Borrador pendiente de revisión por un experto en seguridad.</string>
+    <string name="pdf_course_label">Charla:</string>
+    <string name="pdf_date_label">Fecha:</string>
+    <string name="pdf_supervisor_label">Supervisor:</string>
+    <string name="pdf_jobsite_label">Obra:</string>
+    <string name="pdf_talk_language_label">Idioma:</string>
+    <string name="pdf_col_name">Nombre</string>
+    <string name="pdf_col_trade">Oficio</string>
+    <string name="pdf_col_status">Estado</string>
+    <string name="pdf_col_score">Nota</string>
+    <string name="pdf_col_time">Hora</string>
+    <string name="pdf_col_signature">Firma individual</string>
+    <string name="pdf_page_counter">Página %1$d de %2$d</string>
+    <string name="pdf_draft_notice">Borrador: contenido pendiente de revisión por un experto en seguridad.</string>
     <string name="pdf_footer_generated">Generado sin internet en Obra Segura</string>
-    <string name="csv_header">Fecha y hora,Empresa,Curso,Trabajadores,Correctas,Total,Porcentaje,Estado</string>
-    <string name="csv_status_passed">Aprobado</string>
+    <string name="csv_header">Fecha sesión,Empresa,Supervisor,Obra,Idioma charla,Curso,Versión,Borrador,Trabajador,Oficio,Estado,Correctas,Total,Porcentaje,Hora firma,Origen</string>
+    <string name="csv_yes">Sí</string>
+    <string name="csv_no">No</string>
 </resources>

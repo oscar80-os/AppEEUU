@@ -19,8 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AssignmentTurnedIn
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.PendingActions
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Verified
@@ -41,12 +43,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.local.TrainingRecordEntity
+import com.example.data.local.SessionWithParticipants
 import com.example.data.model.Course
+import com.example.data.model.ParticipantStatus
+import com.example.ui.ActiveSessionDraft
 import com.example.ui.components.CourseIconBadge
 import com.example.ui.components.DraftNoticeBanner
 import com.example.ui.components.LocalRasterImage
 import com.example.ui.components.OfflineBadge
+import com.example.ui.components.PrimaryNavyButton
 import com.example.ui.components.PrimaryOrangeButton
 import com.example.ui.components.SecondaryOutlinedButton
 import com.example.ui.theme.NavyDark
@@ -60,13 +65,19 @@ fun HomeScreen(
     languageCode: String,
     dailyCourse: Course?,
     activeWorkersCount: Int,
-    records: List<TrainingRecordEntity>,
+    workersWithPendingCount: Int,
+    showBackupReminder: Boolean,
+    sessions: List<SessionWithParticipants>,
     completedCourseIdsCount: Int,
     totalCoursesCount: Int,
+    activeDraft: ActiveSessionDraft? = null,
+    onResumeDraft: () -> Unit = {},
+    onDiscardDraft: () -> Unit = {},
     onStartDailyTalk: (String) -> Unit,
     onOpenCourses: () -> Unit,
     onOpenTeam: () -> Unit,
     onOpenRecords: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -77,7 +88,6 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Header row
         item {
             Row(
                 modifier = Modifier
@@ -104,6 +114,102 @@ fun HomeScreen(
                     )
                 }
                 OfflineBadge()
+            }
+        }
+
+        // Active mid-session draft recovery banner
+        if (activeDraft != null) {
+            item {
+                val doneCount = activeDraft.participants.count { it.finished }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 600.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_resume_draft_title),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.home_resume_draft_body,
+                                doneCount,
+                                activeDraft.participants.size,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            PrimaryOrangeButton(
+                                text = stringResource(R.string.home_resume_draft_action),
+                                onClick = onResumeDraft,
+                                modifier = Modifier.weight(1.4f),
+                                testTag = "home_resume_draft_button",
+                            )
+                            SecondaryOutlinedButton(
+                                text = stringResource(R.string.home_resume_draft_discard),
+                                onClick = onDiscardDraft,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_discard_draft_button",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 30-day backup reminder banner
+        if (showBackupReminder) {
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 600.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = ObraSeguraTokens.colors.warningContainer,
+                    border = BorderStroke(1.5.dp, ObraSeguraTokens.colors.warning),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Backup,
+                                contentDescription = null,
+                                tint = ObraSeguraTokens.colors.onWarningContainer,
+                            )
+                            Text(
+                                text = stringResource(R.string.home_backup_reminder_title),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = ObraSeguraTokens.colors.onWarningContainer,
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.home_backup_reminder_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ObraSeguraTokens.colors.onWarningContainer,
+                        )
+                        PrimaryNavyButton(
+                            text = stringResource(R.string.home_backup_reminder_action),
+                            onClick = onOpenSettings,
+                        )
+                    }
+                }
             }
         }
 
@@ -208,7 +314,7 @@ fun HomeScreen(
             }
         }
 
-        // Team progress KPI cards
+        // Team progress KPI grid (includes workers with pending courses!)
         item {
             Column(
                 modifier = Modifier
@@ -232,7 +338,19 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f),
                     )
                     ProgressStatCard(
-                        value = records.size.toString(),
+                        value = workersWithPendingCount.toString(),
+                        label = stringResource(R.string.home_progress_pending),
+                        icon = Icons.Rounded.PendingActions,
+                        highlightWarning = workersWithPendingCount > 0,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ProgressStatCard(
+                        value = sessions.size.toString(),
                         label = stringResource(R.string.home_progress_records),
                         icon = Icons.Rounded.AssignmentTurnedIn,
                         modifier = Modifier.weight(1f),
@@ -288,7 +406,7 @@ fun HomeScreen(
             }
         }
 
-        // Recent records header
+        // Recent sessions header
         item {
             Text(
                 text = stringResource(R.string.home_recent_title),
@@ -300,7 +418,7 @@ fun HomeScreen(
             )
         }
 
-        if (records.isEmpty()) {
+        if (sessions.isEmpty()) {
             item {
                 Surface(
                     modifier = Modifier
@@ -319,7 +437,11 @@ fun HomeScreen(
                 }
             }
         } else {
-            items(records.take(3), key = { it.id }) { record ->
+            items(sessions.take(3), key = { it.session.id }) { swp ->
+                val passedCount = swp.participants.count { it.participantStatus == ParticipantStatus.PASSED }
+                val failedCount = swp.participants.count { it.participantStatus == ParticipantStatus.FAILED }
+                val attendedCount = swp.participants.count { it.participantStatus == ParticipantStatus.ATTENDED_ONLY }
+
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -337,44 +459,36 @@ fun HomeScreen(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(ObraSeguraTokens.colors.successContainer),
+                                .background(ObraSeguraTokens.colors.navySoft),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Verified,
                                 contentDescription = null,
-                                tint = ObraSeguraTokens.colors.success,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(24.dp),
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = record.localizedCourseTitle(languageCode),
+                                text = swp.session.localizedCourseTitle(languageCode),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = LocaleHelper.formatDateTime(record.completedAtMillis, languageCode),
+                                text = LocaleHelper.formatDateTime(swp.session.createdAtMillis, languageCode),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = record.workerNames().joinToString(", "),
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = stringResource(
+                                    R.string.summary_counts,
+                                    passedCount,
+                                    failedCount,
+                                    attendedCount,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = ObraSeguraTokens.colors.successContainer,
-                        ) {
-                            Text(
-                                text = "${record.scorePercent}%",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = ObraSeguraTokens.colors.onSuccessContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
                     }
@@ -392,32 +506,36 @@ private fun ProgressStatCard(
     label: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
+    highlightWarning: Boolean = false,
 ) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = if (highlightWarning) ObraSeguraTokens.colors.warningContainer else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (highlightWarning) ObraSeguraTokens.colors.warning else MaterialTheme.colorScheme.outlineVariant,
+        ),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = NavyPrimary,
-                modifier = Modifier.size(22.dp),
+                tint = if (highlightWarning) ObraSeguraTokens.colors.onWarningContainer else NavyPrimary,
+                modifier = Modifier.size(24.dp),
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                color = if (highlightWarning) ObraSeguraTokens.colors.onWarningContainer else MaterialTheme.colorScheme.primary,
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (highlightWarning) ObraSeguraTokens.colors.onWarningContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
             )
         }

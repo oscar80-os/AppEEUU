@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -32,7 +33,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.local.TrainingRecordEntity
+import com.example.data.local.SessionWithParticipants
+import com.example.data.model.ParticipantStatus
 import com.example.ui.CoursesUiState
 import com.example.ui.components.CourseIconBadge
 import com.example.ui.components.DraftNoticeBanner
@@ -42,7 +44,7 @@ import com.example.ui.theme.ObraSeguraTokens
 @Composable
 fun CoursesScreen(
     coursesState: CoursesUiState,
-    records: List<TrainingRecordEntity>,
+    sessions: List<SessionWithParticipants>,
     languageCode: String,
     onOpenCourse: (String) -> Unit,
     onRetry: () -> Unit,
@@ -77,45 +79,33 @@ fun CoursesScreen(
         }
 
         when (coursesState) {
-            is CoursesUiState.Loading -> {
-                item {
-                    Column(
-                        modifier = Modifier.padding(40.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        CircularProgressIndicator()
-                        Text(
-                            text = stringResource(R.string.label_loading),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
+            is CoursesUiState.Loading -> item {
+                Column(
+                    modifier = Modifier.padding(40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator()
+                    Text(stringResource(R.string.label_loading), style = MaterialTheme.typography.bodyLarge)
                 }
             }
 
-            is CoursesUiState.Error -> {
-                item {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 600.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
+            is CoursesUiState.Error -> item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.error_generic),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                            PrimaryNavyButton(
-                                text = stringResource(R.string.action_retry),
-                                onClick = onRetry,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.error_generic),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        PrimaryNavyButton(text = stringResource(R.string.action_retry), onClick = onRetry)
                     }
                 }
             }
@@ -132,7 +122,14 @@ fun CoursesScreen(
                     }
                 } else {
                     items(coursesState.courses, key = { it.id }) { course ->
-                        val completions = records.count { it.courseId == course.id && it.passed }
+                        val passedWorkersCount = sessions
+                            .filter { it.session.courseId == course.id }
+                            .flatMap { it.participants }
+                            .filter { it.participantStatus == ParticipantStatus.PASSED }
+                            .map { it.workerId }
+                            .toSet()
+                            .size
+
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -170,30 +167,24 @@ fun CoursesScreen(
                                                 modifier = Modifier.size(16.dp),
                                             )
                                             Text(
-                                                text = stringResource(
-                                                    R.string.label_minutes,
-                                                    course.durationMinutes,
-                                                ),
+                                                text = stringResource(R.string.label_minutes, course.durationMinutes),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                             Surface(
                                                 shape = RoundedCornerShape(50),
-                                                color = if (completions > 0) {
+                                                color = if (passedWorkersCount > 0) {
                                                     ObraSeguraTokens.colors.successContainer
                                                 } else {
                                                     MaterialTheme.colorScheme.surfaceVariant
                                                 },
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(
-                                                        horizontal = 10.dp,
-                                                        vertical = 4.dp,
-                                                    ),
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                 ) {
-                                                    if (completions > 0) {
+                                                    if (passedWorkersCount > 0) {
                                                         Icon(
                                                             imageVector = Icons.Rounded.CheckCircle,
                                                             contentDescription = null,
@@ -202,16 +193,13 @@ fun CoursesScreen(
                                                         )
                                                     }
                                                     Text(
-                                                        text = if (completions > 0) {
-                                                            stringResource(
-                                                                R.string.courses_status_completed,
-                                                                completions,
-                                                            )
+                                                        text = if (passedWorkersCount > 0) {
+                                                            stringResource(R.string.courses_status_completed, passedWorkersCount)
                                                         } else {
                                                             stringResource(R.string.courses_status_not_started)
                                                         },
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = if (completions > 0) {
+                                                        color = if (passedWorkersCount > 0) {
                                                             ObraSeguraTokens.colors.onSuccessContainer
                                                         } else {
                                                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -234,8 +222,11 @@ fun CoursesScreen(
                                 }
 
                                 PrimaryNavyButton(
-                                    text = stringResource(R.string.courses_start_button),
-                                    icon = Icons.Rounded.PlayArrow,
+                                    text = stringResource(
+                                        if (passedWorkersCount > 0) R.string.courses_repeat_button
+                                        else R.string.courses_start_button,
+                                    ),
+                                    icon = if (passedWorkersCount > 0) Icons.Rounded.Replay else Icons.Rounded.PlayArrow,
                                     onClick = { onOpenCourse(course.id) },
                                     testTag = "open_course_${course.id}",
                                 )

@@ -20,6 +20,7 @@ data class LessonCard(
     val title: LocalizedText,
     val body: LocalizedText,
     val imageKey: String,
+    val emergencyNote: LocalizedText? = null,
 )
 
 data class QuizQuestion(
@@ -34,6 +35,9 @@ data class Course(
     val icon: String,
     val durationMinutes: Int,
     val isDraft: Boolean,
+    val version: String = "",
+    val reviewDate: String = "",
+    val reviewerName: String = "",
     val draftNotice: LocalizedText,
     val title: LocalizedText,
     val summary: LocalizedText,
@@ -52,11 +56,41 @@ enum class FontSizeOption(val key: String, val multiplier: Float) {
     }
 }
 
+enum class ParticipantStatus(val dbValue: String) {
+    PASSED("PASSED"),
+    FAILED("FAILED"),
+    ATTENDED_ONLY("ATTENDED_ONLY");
+
+    companion object {
+        fun fromDb(value: String): ParticipantStatus =
+            entries.firstOrNull { it.dbValue == value } ?: ATTENDED_ONLY
+    }
+}
+
 data class AppSettings(
     val onboardingCompleted: Boolean = false,
     val companyName: String = "",
+    val supervisorName: String = "",
     val languageCode: String = "es",
     val fontSize: FontSizeOption = FontSizeOption.NORMAL,
     val supervisorPinHash: String = "",
+    val supervisorPinSalt: String = "",
+    val pinVersion: Int = 2, // 1 = legacy 4-digit SHA-256, 2 = 6-digit PBKDF2
+    val pinFailedAttempts: Int = 0,
+    val pinLockoutUntilMillis: Long = 0L,
+    val recoveryCodeHash: String = "",
+    val recoveryCodeSalt: String = "",
+    val lastBackupAtMillis: Long = 0L,
+    val reminderDays: Int = 0, // 0 = off, optional reminder interval in days
     val isLoaded: Boolean = false,
-)
+) {
+    val hasLegacyPin: Boolean get() = supervisorPinHash.isNotBlank() && pinVersion < 2
+    val needsBackupReminder: Boolean
+        get() {
+            if (!onboardingCompleted) return false
+            val base = lastBackupAtMillis
+            if (base == 0L) return false
+            val thirtyDays = 30L * 24 * 60 * 60 * 1000
+            return (System.currentTimeMillis() - base) >= thirtyDays
+        }
+}

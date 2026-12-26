@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -24,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -55,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.Course
 import com.example.ui.components.DraftNoticeBanner
+import com.example.ui.components.Emergency911Banner
 import com.example.ui.components.LessonVisualHeader
 import com.example.ui.components.PrimaryNavyButton
 import com.example.ui.components.PrimaryOrangeButton
@@ -68,7 +68,7 @@ fun LessonScreen(
     course: Course,
     languageCode: String,
     onBack: () -> Unit,
-    onStartQuiz: (String) -> Unit,
+    onSelectWorkers: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val ttsController = remember(context) { TtsController(context) }
@@ -121,7 +121,7 @@ fun LessonScreen(
                             ttsController.stop()
                             onBack()
                         },
-                        modifier = Modifier.testTag("lesson_back_button"),
+                        modifier = Modifier.size(56.dp).testTag("lesson_back_button"),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -182,13 +182,13 @@ fun LessonScreen(
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
                                 .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             LessonVisualHeader(
                                 imageKey = card.imageKey,
                                 contentDescription = stringResource(
                                     R.string.lesson_image_cd,
-                                    pageIndex + 1,
+                                    card.title.get(languageCode),
                                 ),
                             )
 
@@ -204,6 +204,10 @@ fun LessonScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
 
+                            card.emergencyNote?.let { note ->
+                                Emergency911Banner(note = note.get(languageCode))
+                            }
+
                             SecondaryOutlinedButton(
                                 text = stringResource(
                                     if (isSpeaking) R.string.lesson_stop else R.string.lesson_listen,
@@ -213,7 +217,8 @@ fun LessonScreen(
                                     if (isSpeaking) {
                                         ttsController.stop()
                                     } else {
-                                        val spoken = "${card.title.get(languageCode)}. ${card.body.get(languageCode)}"
+                                        val extra = card.emergencyNote?.let { ". ${it.get(languageCode)}" } ?: ""
+                                        val spoken = "${card.title.get(languageCode)}. ${card.body.get(languageCode)}$extra"
                                         val ok = ttsController.speak(spoken, languageCode)
                                         showTtsError = !ok
                                     }
@@ -234,7 +239,6 @@ fun LessonScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Page dots
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -257,7 +261,6 @@ fun LessonScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Bottom navigation buttons
                 val isFirst = pagerState.currentPage == 0
                 val isLast = pagerState.currentPage == course.cards.lastIndex
 
@@ -293,14 +296,14 @@ fun LessonScreen(
                         )
                     } else {
                         PrimaryOrangeButton(
-                            text = stringResource(R.string.lesson_go_quiz),
-                            icon = Icons.Rounded.Quiz,
+                            text = stringResource(R.string.lesson_go_select_workers),
+                            icon = Icons.Rounded.Groups,
                             onClick = {
                                 ttsController.stop()
-                                onStartQuiz(course.id)
+                                onSelectWorkers(course.id)
                             },
                             modifier = Modifier.weight(1.4f),
-                            testTag = "lesson_start_quiz_button",
+                            testTag = "lesson_select_workers_button",
                         )
                     }
                 }

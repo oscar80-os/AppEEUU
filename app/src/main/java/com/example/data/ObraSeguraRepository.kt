@@ -4,30 +4,45 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.example.data.local.CourseRepository
 import com.example.data.local.PreferencesRepository
-import com.example.data.local.TrainingRecordDao
-import com.example.data.local.TrainingRecordEntity
+import com.example.data.local.SessionParticipantEntity
+import com.example.data.local.SessionWithParticipants
+import com.example.data.local.TrainingSessionDao
+import com.example.data.local.TrainingSessionEntity
 import com.example.data.local.WorkerDao
 import com.example.data.local.WorkerEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.Course
 import com.example.data.model.FontSizeOption
+import com.example.data.model.ParticipantStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
+data class ParticipantDraftInput(
+    val workerId: Long,
+    val workerName: String,
+    val workerTrade: String,
+    val correctAnswers: Int,
+    val totalQuestions: Int,
+    val scorePercent: Int,
+    val status: ParticipantStatus,
+    val signaturePath: String,
+    val signedAtMillis: Long,
+)
+
 class ObraSeguraRepository(
     private val context: Context,
     private val workerDao: WorkerDao,
-    private val recordDao: TrainingRecordDao,
+    private val sessionDao: TrainingSessionDao,
     val preferences: PreferencesRepository,
     private val courseRepository: CourseRepository,
 ) {
     val settingsFlow: Flow<AppSettings> = preferences.settingsFlow
     val allWorkersFlow: Flow<List<WorkerEntity>> = workerDao.observeAll()
     val activeWorkersFlow: Flow<List<WorkerEntity>> = workerDao.observeActive()
-    val allRecordsFlow: Flow<List<TrainingRecordEntity>> = recordDao.observeAll()
+    val allSessionsFlow: Flow<List<SessionWithParticipants>> = sessionDao.observeAllWithParticipants()
 
     suspend fun loadCourses(forceReload: Boolean = false): Result<List<Course>> =
         courseRepository.loadCourses(forceReload)
@@ -56,67 +71,100 @@ class ObraSeguraRepository(
         workerDao.setArchived(workerId, archived)
     }
 
-    suspend fun saveTrainingRecord(
-        course: Course,
-        companyName: String,
-        selectedWorkers: List<WorkerEntity>,
-        correctAnswers: Int,
-        totalQuestions: Int,
-        signatureBitmap: Bitmap,
-    ): TrainingRecordEntity {
-        val timestamp = System.currentTimeMillis()
-        val signaturePath = saveSignaturePng(signatureBitmap, timestamp)
-        val scorePercent = if (totalQuestions > 0) {
-            ((correctAnswers * 100f) / totalQuestions).toInt()
-        } else {
-            0
-        }
-        val record = TrainingRecordEntity(
-            courseId = course.id,
-            courseTitleEs = course.title.es,
-            courseTitleEn = course.title.en,
-            companyName = companyName.trim(),
-            workerIdsCsv = selectedWorkers.joinToString(",") { it.id.toString() },
-            workerNamesCsv = selectedWorkers.joinToString("|") { "${it.fullName} (${it.trade})" },
-            correctAnswers = correctAnswers,
-            totalQuestions = totalQuestions,
-            scorePercent = scorePercent,
-            passed = scorePercent >= 80,
-            signaturePath = signaturePath,
-            completedAtMillis = timestamp,
-        )
-        val id = recordDao.insert(record)
-        return record.copy(id = id)
-    }
-
-    private suspend fun saveSignaturePng(bitmap: Bitmap, timestamp: Long): String =
+    suspend fun saveSignaturePng(bitmap: Bitmap, tag: String): String =
         withContext(Dispatchers.IO) {
             val dir = File(context.filesDir, "signatures").apply { mkdirs() }
-            val file = File(dir, "sig_$timestamp.png")
+            val safeTag = tag.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
+            val file = File(dir, "sig_${safeTag}_${System.currentTimeMillis()}.png")
             FileOutputStream(file).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 95, out)
             }
             file.absolutePath
         }
 
-    suspend fun completeOnboarding(companyName: String, languageCode: String, pin: String) {
-        preferences.completeOnboarding(companyName, languageCode, pin)
+    suspend fun saveTrainingSession(
+        sessionUuid: String,
+        course: Course,
+        companyName: String,
+        supervisorName: String,
+        jobSite: String,
+        talkLanguage: String,
+        participants: List<ParticipantDraftInput>,
+    ): SessionWithParticipants {
+        val now = System.currentTimeMillis()
+        val sessionEntity = TrainingSessionEntity(
+            sessionUuid = sessionUuid,
+            courseId = course.id,
+            courseTitleEs = course.title.es,
+            courseTitleEn = course.title.en,
+            courseVersion = course.version,
+            courseWasDraft = course.isDraft,
+            companyName = companyName.trim(),
+            supervisorName = supervisorName.trim(),
+            jobSite = jobSite.trim(),
+            talkLanguage = talkLanguage,
+            isLegacyGroup = false,
+            createdAtMillis = now,
+        )
+        val sessionId = sessionDao.insertSessionWithParticipantsIfNew(sessionEntity) { assignedId ->
+            participants.map { p ->
+                SessionParticipantEntity(
+                    sessionId = assignedId,
+                    workerId = p.workerId,
+                    workerName = p.workerName,
+                    workerTrade = p.workerTrade,
+                    correctAnswers = p.correctAnswers,
+                    totalQuestions = p.totalQuestions,
+                    scorePercent = p.scorePercent,
+                    status = p.status.dbValue,
+                    signaturePath = p.signaturePath,
+                    signedAtMillis = p.signedAtMillis,
+                    isLegacyGroup = false,
+                )
+            }
+        }
+        return sessionDao.getSessionWithParticipants(sessionId)
+            ?: SessionWithParticipants(sessionEntity.copy(id = sessionId), emptyList())
     }
+
+    suspend fun completeOnboarding(
+        companyName: String,
+        supervisorName: String,
+        languageCode: String,
+        pin: String,
+    ): String = preferences.completeOnboarding(companyName, supervisorName, languageCode, pin)
+
+    suspend fun updateSupervisorPinWithRecovery(newPin: String): String =
+        preferences.updateSupervisorPinWithRecovery(newPin)
 
     suspend fun setLanguage(languageCode: String) = preferences.setLanguage(languageCode)
 
-    suspend fun setCompanyName(name: String) = preferences.setCompanyName(name)
+    suspend fun setCompanyDetails(companyName: String, supervisorName: String) =
+        preferences.setCompanyDetails(companyName, supervisorName)
 
     suspend fun setFontSize(option: FontSizeOption) = preferences.setFontSize(option)
 
-    suspend fun setSupervisorPin(pin: String) = preferences.setSupervisorPin(pin)
+    suspend fun setReminderDays(days: Int) = preferences.setReminderDays(days)
 
-    fun verifyPin(candidate: String, storedHash: String): Boolean =
-        preferences.verifyPin(candidate, storedHash)
+    suspend fun markBackupCompleted(timestampMillis: Long = System.currentTimeMillis()) =
+        preferences.markBackupCompleted(timestampMillis)
+
+    fun verifyPin(candidate: String, settings: AppSettings): Boolean =
+        preferences.verifyPin(candidate, settings)
+
+    fun verifyRecoveryCode(candidate: String, settings: AppSettings): Boolean =
+        preferences.verifyRecoveryCode(candidate, settings)
+
+    suspend fun recordFailedPinAttempt(currentAttempts: Int): Pair<Int, Long> =
+        preferences.recordFailedPinAttempt(currentAttempts)
+
+    suspend fun clearPinFailures() = preferences.clearPinFailures()
 
     suspend fun eraseAllData(currentLanguage: String) = withContext(Dispatchers.IO) {
+        sessionDao.deleteAllParticipants()
+        sessionDao.deleteAllSessions()
+        sessionDao.deleteAllLegacyRecords()
         workerDao.deleteAll()
-        recordDao.deleteAll()
         File(context.filesDir, "signatures").deleteRecursively()
         File(context.cacheDir, "exports").deleteRecursively()
         preferences.resetAllKeepingLanguage(currentLanguage)
