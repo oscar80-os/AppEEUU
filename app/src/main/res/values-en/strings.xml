@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Obra Segura</string>
+    <string name="app_tagline">Short safety talks for your crew</string>
+
+    <!-- Common -->
+    <string name="action_back">Back</string>
+    <string name="action_next">Next</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_start">Start</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_close">Close</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_share">Share</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_unlock">Unlock</string>
+    <string name="action_done">Done</string>
+    <string name="label_offline_badge">Offline</string>
+    <string name="label_draft_badge">Draft: pending review by a safety expert</string>
+    <string name="label_minutes">%1$d min</string>
+    <string name="label_cards_count">%1$d cards</string>
+    <string name="label_loading">Loading…</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+
+    <!-- Legal -->
+    <string name="legal_disclaimer">Educational support material. Does not replace job-specific training or employer obligations.</string>
+    <string name="legal_doc_title">Record of Participation</string>
+    <string name="legal_doc_subtitle">Internal safety talk log</string>
+    <string name="legal_privacy_title">Privacy and local data</string>
+    <string name="legal_privacy_body">This app works completely offline. All data is stored only on this phone. We never ask for Social Security numbers, birth dates, immigration status, health data, or location. There are no ads or trackers.</string>
+    <string name="legal_notice_title">Legal notice</string>
+    <string name="legal_notice_body">This app is an educational support tool built for small crews. It is not affiliated with, approved, authorized, or certified by any government agency and does not replace formal training programs or employer obligations. Each course is marked as a draft pending review by a safety expert.</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_courses">Courses</string>
+    <string name="nav_team">Crew</string>
+    <string name="nav_records">Records</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_step_counter">Step %1$d of 3</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_step1_title">Clear safety in minutes</string>
+    <string name="onboarding_step1_body">Lead short talks in Spanish or English, quiz the crew, and save signed attendance. Works completely offline.</string>
+    <string name="onboarding_step2_title">Choose your language</string>
+    <string name="onboarding_step2_body">You can switch languages anytime in Settings.</string>
+    <string name="onboarding_lang_es">Español (latino)</string>
+    <string name="onboarding_lang_en">English</string>
+    <string name="onboarding_step3_title">Company details</string>
+    <string name="onboarding_step3_body">This name appears on every record of participation. Also set a 4-digit supervisor PIN to protect Crew, Records, and Settings.</string>
+    <string name="onboarding_company_label">Company name</string>
+    <string name="onboarding_company_hint">e.g. Morales Construction</string>
+    <string name="onboarding_company_error">Enter your company name.</string>
+    <string name="onboarding_pin_label">Supervisor PIN (4 digits)</string>
+    <string name="onboarding_pin_hint">e.g. 1234</string>
+    <string name="onboarding_pin_error">Enter exactly 4 numbers.</string>
+    <string name="onboarding_finish">Start using Obra Segura</string>
+
+    <!-- Home -->
+    <string name="home_greeting">Hello, %1$s</string>
+    <string name="home_hero_badge">Talk of the day</string>
+    <string name="home_start_talk">Start talk</string>
+    <string name="home_progress_title">Crew progress</string>
+    <string name="home_progress_workers">Active workers</string>
+    <string name="home_progress_records">Saved records</string>
+    <string name="home_progress_courses">Completed courses</string>
+    <string name="home_quick_actions">Quick actions</string>
+    <string name="home_view_courses">View all courses</string>
+    <string name="home_manage_team">Manage crew</string>
+    <string name="home_view_records">View records &amp; PDF</string>
+    <string name="home_recent_title">Latest records</string>
+    <string name="home_recent_empty">No records yet. Start your first talk to save attendance and signatures.</string>
+
+    <!-- Courses -->
+    <string name="courses_title">Safety courses</string>
+    <string name="courses_subtitle">Pick a topic for today\'s talk</string>
+    <string name="courses_status_not_started">Not started</string>
+    <string name="courses_status_completed">Completed (%1$d)</string>
+    <string name="courses_start_button">Open course</string>
+    <string name="courses_empty">No local courses found.</string>
+
+    <!-- Lesson -->
+    <string name="lesson_title">Lesson</string>
+    <string name="lesson_card_progress">Card %1$d of %2$d</string>
+    <string name="lesson_listen">Listen</string>
+    <string name="lesson_stop">Stop voice</string>
+    <string name="lesson_tts_unavailable">Read-aloud is not available on this phone.</string>
+    <string name="lesson_prev_card">Previous</string>
+    <string name="lesson_next_card">Next</string>
+    <string name="lesson_go_quiz">Go to quiz</string>
+    <string name="lesson_image_cd">Illustration for card %1$d</string>
+
+    <!-- Quiz -->
+    <string name="quiz_title">Quiz</string>
+    <string name="quiz_question_progress">Question %1$d of %2$d</string>
+    <string name="quiz_pass_rule">Passing score is 80% (4 of 5 correct). You can retake if needed.</string>
+    <string name="quiz_correct_badge">Correct answer!</string>
+    <string name="quiz_wrong_badge">Review the answer</string>
+    <string name="quiz_next_question">Next question</string>
+    <string name="quiz_see_results">See score</string>
+    <string name="quiz_result_title_pass">Passed!</string>
+    <string name="quiz_result_title_fail">Below 80%</string>
+    <string name="quiz_result_score">Score: %1$d of %2$d (%3$d%%)</string>
+    <string name="quiz_result_pass_msg">Great job. Now record attendance and collect a signature.</string>
+    <string name="quiz_result_fail_msg">Review the lesson cards if helpful and try the quiz again.</string>
+    <string name="quiz_retake">Retake quiz</string>
+    <string name="quiz_review_lesson">Review lesson</string>
+    <string name="quiz_continue_attendance">Continue to attendance &amp; sign</string>
+
+    <!-- Attendance -->
+    <string name="attendance_title">Attendance &amp; signature</string>
+    <string name="attendance_course_label">Course: %1$s</string>
+    <string name="attendance_score_label">Score: %1$d%% (Passed)</string>
+    <string name="attendance_datetime_label">Automatic date &amp; time</string>
+    <string name="attendance_select_worker_title">1. Select workers</string>
+    <string name="attendance_add_worker_quick">Quick add worker</string>
+    <string name="attendance_no_workers">No workers saved yet. Add one above to record attendance.</string>
+    <string name="attendance_signature_title">2. Worker or crew signature</string>
+    <string name="attendance_signature_hint">Sign here with your finger</string>
+    <string name="attendance_signature_clear">Clear signature</string>
+    <string name="attendance_save_button">Save record</string>
+    <string name="attendance_error_no_worker">Select at least one worker.</string>
+    <string name="attendance_error_no_signature">Please sign with a finger before saving.</string>
+    <string name="attendance_saved_title">Record saved</string>
+    <string name="attendance_saved_body">Saved on this phone with date, time, and signature.</string>
+    <string name="attendance_export_pdf">Share PDF</string>
+    <string name="attendance_go_home">Back to home</string>
+    <string name="attendance_selected_count">%1$d selected</string>
+    <string name="attendance_signature_cd">Finger signature pad</string>
+
+    <!-- Team -->
+    <string name="team_title">Crew</string>
+    <string name="team_subtitle">We only store name and trade</string>
+    <string name="team_add_button">Add worker</string>
+    <string name="team_tab_active">Active (%1$d)</string>
+    <string name="team_tab_archived">Archived (%1$d)</string>
+    <string name="team_empty_active">No active workers yet. Tap \"Add worker\" to begin.</string>
+    <string name="team_empty_archived">No archived workers.</string>
+    <string name="team_dialog_add_title">New worker</string>
+    <string name="team_dialog_edit_title">Edit worker</string>
+    <string name="team_field_name">Full name</string>
+    <string name="team_field_name_hint">e.g. Juan Perez</string>
+    <string name="team_field_trade">Trade</string>
+    <string name="team_field_trade_hint">e.g. Mason, Cleaning, Landscaping</string>
+    <string name="team_error_name">Enter the worker\'s name.</string>
+    <string name="team_error_trade">Enter the worker\'s trade.</string>
+    <string name="team_privacy_note">Never ask for Social Security number, birth date, immigration status, or health data.</string>
+    <string name="team_trade_construction">Construction</string>
+    <string name="team_trade_cleaning">Cleaning</string>
+    <string name="team_trade_landscaping">Landscaping</string>
+    <string name="team_trade_painting">Painting</string>
+    <string name="team_trade_electrical">Electrical helper</string>
+    <string name="team_trade_general">General helper</string>
+
+    <!-- Records -->
+    <string name="records_title">Records</string>
+    <string name="records_subtitle">Filter, export, and share records</string>
+    <string name="records_filter_all">All</string>
+    <string name="records_filter_date">Date</string>
+    <string name="records_filter_date_today">Today</string>
+    <string name="records_filter_date_7days">Last 7 days</string>
+    <string name="records_filter_date_30days">Last 30 days</string>
+    <string name="records_filter_course">Course</string>
+    <string name="records_filter_worker">Worker</string>
+    <string name="records_clear_filters">Clear filters</string>
+    <string name="records_export_csv">Export CSV</string>
+    <string name="records_export_pdf_item">PDF</string>
+    <string name="records_empty">No records match the current filter.</string>
+    <string name="records_attendees_label">Attendees:</string>
+    <string name="records_score_label">Score: %1$d%%</string>
+    <string name="records_share_chooser">Share file</string>
+    <string name="records_export_error">Could not create the file to share.</string>
+    <string name="records_count_label">%1$d records</string>
+    <string name="records_signature_saved">Signature saved</string>
+    <string name="records_passed">Passed</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_company_section">Company</string>
+    <string name="settings_company_save">Save name</string>
+    <string name="settings_company_saved">Name updated.</string>
+    <string name="settings_language_section">Language</string>
+    <string name="settings_font_section">Text size</string>
+    <string name="settings_font_normal">Normal (18 sp)</string>
+    <string name="settings_font_large">Large</string>
+    <string name="settings_font_xlarge">Extra large</string>
+    <string name="settings_pin_section">Supervisor PIN</string>
+    <string name="settings_pin_description">Protects Crew, Records, and Settings.</string>
+    <string name="settings_pin_change">Change PIN</string>
+    <string name="settings_pin_new_label">New PIN (4 digits)</string>
+    <string name="settings_pin_confirm_label">Repeat new PIN</string>
+    <string name="settings_pin_mismatch">PINs do not match.</string>
+    <string name="settings_pin_updated">PIN updated.</string>
+    <string name="settings_data_section">Phone data</string>
+    <string name="settings_delete_all">Erase all data</string>
+    <string name="settings_delete_confirm_title">Erase all data?</string>
+    <string name="settings_delete_confirm_body">All workers, records, and signatures stored on this phone will be removed. This cannot be undone.</string>
+    <string name="settings_delete_confirm_button">Yes, erase all</string>
+    <string name="settings_deleted_msg">All data has been erased.</string>
+
+    <!-- PIN Gate -->
+    <string name="pin_gate_title">Supervisor area</string>
+    <string name="pin_gate_subtitle">Enter the 4-digit PIN to open %1$s.</string>
+    <string name="pin_gate_error">Incorrect PIN. Try again.</string>
+    <string name="pin_gate_backspace">Delete digit</string>
+    <string name="pin_gate_dot_cd">Digit %1$d entered</string>
+    <string name="pin_gate_dot_empty_cd">Digit %1$d empty</string>
+
+    <!-- PDF / CSV -->
+    <string name="pdf_company_label">Company:</string>
+    <string name="pdf_course_label">Talk topic:</string>
+    <string name="pdf_date_label">Date &amp; time:</string>
+    <string name="pdf_score_label">Quiz score:</string>
+    <string name="pdf_passed_value">Passed (%1$d/%2$d - %3$d%%)</string>
+    <string name="pdf_participants_label">Participants:</string>
+    <string name="pdf_signature_label">Saved signature:</string>
+    <string name="pdf_draft_notice">Content status: Draft pending review by a safety expert.</string>
+    <string name="pdf_footer_generated">Generated offline in Obra Segura</string>
+    <string name="csv_header">Date and time,Company,Course,Workers,Correct,Total,Percentage,Status</string>
+    <string name="csv_status_passed">Passed</string>
+</resources>

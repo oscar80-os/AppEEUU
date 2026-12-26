@@ -1,0 +1,1019 @@
+{
+  "courses": [
+    {
+      "id": "fall_prevention",
+      "icon": "height",
+      "durationMinutes": 5,
+      "isDraft": true,
+      "draftNotice": {
+        "es": "Borrador: pendiente de revisión por un experto en seguridad",
+        "en": "Draft: pending review by a safety expert"
+      },
+      "title": {
+        "es": "Prevención de caídas",
+        "en": "Fall prevention"
+      },
+      "summary": {
+        "es": "Cómo revisar el área, usar protección adecuada y evitar resbalones o caídas desde altura.",
+        "en": "How to check the work area, use proper protection, and avoid slips or falls from heights."
+      },
+      "cards": [
+        {
+          "title": {
+            "es": "1. Observe antes de empezar",
+            "en": "1. Look before you start"
+          },
+          "body": {
+            "es": "Antes de subir o trabajar cerca de un borde, mire todo el lugar. Busque huecos en el piso, superficies mojadas, cables sueltos o zonas inestables.",
+            "en": "Before climbing or working near an edge, look around the area. Watch for floor openings, wet surfaces, loose cords, or unstable footing."
+          },
+          "imageKey": "falls"
+        },
+        {
+          "title": {
+            "es": "2. Proteja los bordes y huecos",
+            "en": "2. Guard edges and openings"
+          },
+          "body": {
+            "es": "No trabaje junto a un desnivel sin barandas firmes, cubiertas aseguradas o equipo de protección contra caídas. Avise al supervisor si falta alguna protección.",
+            "en": "Do not work beside an open edge without sturdy guardrails, secured covers, or fall protection gear. Tell your supervisor if any barrier is missing."
+          },
+          "imageKey": "falls_guardrail"
+        },
+        {
+          "title": {
+            "es": "3. Revise su arnés cada día",
+            "en": "3. Check your harness every day"
+          },
+          "body": {
+            "es": "Antes de ponérselo, revise correas, costuras y ganchos. Si ve roturas, desgaste fuerte, quemaduras o partes dobladas, no lo use y pida un reemplazo.",
+            "en": "Before putting it on, check straps, stitching, and hooks. If you see tears, heavy wear, burns, or bent hardware, do not use it and ask for a replacement."
+          },
+          "imageKey": "falls_harness"
+        },
+        {
+          "title": {
+            "es": "4. Ajuste y anclaje seguro",
+            "en": "4. Secure fit and anchor point"
+          },
+          "body": {
+            "es": "Ajuste el arnés firme pero cómodo, sin correas torcidas. Conéctese siempre a un punto de anclaje resistente aprobado por el encargado del sitio.",
+            "en": "Adjust the harness snugly and comfortably with no twisted straps. Always connect to a sturdy anchor point approved by the site supervisor."
+          },
+          "imageKey": "falls"
+        },
+        {
+          "title": {
+            "es": "5. Mantenga el piso limpio",
+            "en": "5. Keep walkways clear"
+          },
+          "body": {
+            "es": "Los tropiezos causan muchas caídas al mismo nivel. Recoja herramientas, mangueras, tablas y escombros de los pasillos y limpie derrames enseguida.",
+            "en": "Trips cause many falls on the same level. Clear tools, hoses, boards, and debris from walkways and clean spills right away."
+          },
+          "imageKey": "falls_housekeeping"
+        },
+        {
+          "title": {
+            "es": "6. Hable claro si hay peligro",
+            "en": "6. Speak up about hazards"
+          },
+          "body": {
+            "es": "Si el viento, la lluvia o la poca luz hacen inseguro trabajar arriba, detenga la tarea. Proteger su vida siempre es más importante que terminar rápido.",
+            "en": "If wind, rain, or low light make working up high unsafe, stop the task. Protecting your life always matters more than finishing fast."
+          },
+          "imageKey": "falls_team"
+        }
+      ],
+      "questions": [
+        {
+          "prompt": {
+            "es": "¿Qué debe hacer antes de comenzar un trabajo cerca de un borde o en altura?",
+            "en": "What should you do before starting work near an edge or up high?"
+          },
+          "options": {
+            "es": [
+              "Revisar el área para detectar huecos, cables y bordes sin protección",
+              "Empezar rápido para ahorrar tiempo",
+              "Quitar las barandas para moverse con más libertad"
+            ],
+            "en": [
+              "Inspect the area for openings, cords, and unguarded edges",
+              "Start quickly to save time",
+              "Remove guardrails so you can move more freely"
+            ]
+          },
+          "correctIndex": 0,
+          "explanation": {
+            "es": "Revisar primero el lugar permite detectar peligros y asegurar que la protección esté lista antes de exponerse.",
+            "en": "Checking the area first helps spot hazards and make sure protection is in place before starting."
+          }
+        },
+        {
+          "prompt": {
+            "es": "Si al revisar un arnés encuentra una correa rota o un gancho dañado, ¿qué corresponde?",
+            "en": "If you find a torn strap or damaged hook when checking a harness, what should you do?"
+          },
+          "options": {
+            "es": [
+              "Atarlo con cinta para terminar el turno",
+              "No usarlo, apartarlo y avisar al supervisor para cambiarlo",
+              "Usarlo solo si va a estar pocos minutos"
+            ],
+            "en": [
+              "Wrap it with tape to finish the shift",
+              "Do not use it, set it aside, and tell your supervisor",
+              "Use it only if you will be up for a few minutes"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Un arnés dañado puede fallar en una caída. Nunca se repara con cinta ni se usa aunque sea por poco tiempo.",
+            "en": "A damaged harness can fail during a fall. Never patch it with tape or use it even briefly."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Dónde debe conectar la línea de vida del arnés?",
+            "en": "Where should you connect your harness lifeline?"
+          },
+          "options": {
+            "es": [
+              "A cualquier tubo o cable que esté cerca",
+              "A un punto de anclaje resistente aprobado por el encargado",
+              "Al cinturón de herramientas"
+            ],
+            "en": [
+              "To any nearby pipe or cable",
+              "To a sturdy anchor point approved by the supervisor",
+              "To your tool belt"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Solo un punto de anclaje firme y aprobado está pensado para soportar el peso y el jalón de una caída.",
+            "en": "Only a sturdy, approved anchor point is meant to hold the force of a fall."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Cómo se evitan muchos tropiezos y caídas en el mismo nivel?",
+            "en": "How can you prevent many trips and falls on the same level?"
+          },
+          "options": {
+            "es": [
+              "Dejando las herramientas en el paso para encontrarlas rápido",
+              "Corriendo para cruzar rápido las zonas mojadas",
+              "Manteniendo pasillos despejados y limpiando derrames al momento"
+            ],
+            "en": [
+              "Leaving tools in walkways so they are easy to grab",
+              "Running quickly across wet areas",
+              "Keeping walkways clear and cleaning spills right away"
+            ]
+          },
+          "correctIndex": 2,
+          "explanation": {
+            "es": "El orden y la limpieza evitan resbalones y tropiezos con cables, mangueras, restos de obra o líquidos.",
+            "en": "Good housekeeping prevents slips and trips over cords, hoses, debris, or liquids."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Qué hacer si empieza a llover fuerte o hay viento mientras trabaja en una zona elevada?",
+            "en": "What should you do if heavy rain or strong wind starts while working up high?"
+          },
+          "options": {
+            "es": [
+              "Detener la tarea, bajar con cuidado y avisar al supervisor",
+              "Apurarse para terminar antes de que empeore",
+              "Quitarse el arnés para moverse más rápido"
+            ],
+            "en": [
+              "Stop the task, climb down safely, and notify the supervisor",
+              "Rush to finish before it gets worse",
+              "Remove the harness so you can move faster"
+            ]
+          },
+          "correctIndex": 0,
+          "explanation": {
+            "es": "El agua y el viento aumentan el riesgo de resbalar o perder el equilibrio. Detenerse es la decisión más segura.",
+            "en": "Rain and wind raise the risk of slipping or losing balance. Stopping is the safest choice."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ladder_safety",
+      "icon": "stairs",
+      "durationMinutes": 5,
+      "isDraft": true,
+      "draftNotice": {
+        "es": "Borrador: pendiente de revisión por un experto en seguridad",
+        "en": "Draft: pending review by a safety expert"
+      },
+      "title": {
+        "es": "Uso seguro de escaleras",
+        "en": "Safe ladder use"
+      },
+      "summary": {
+        "es": "Cómo revisar la escalera, apoyarla en suelo firme y subir con seguridad.",
+        "en": "How to inspect a ladder, set it on firm ground, and climb safely."
+      },
+      "cards": [
+        {
+          "title": {
+            "es": "1. Revise antes de subir",
+            "en": "1. Inspect before climbing"
+          },
+          "body": {
+            "es": "Revise peldaños, patas antideslizantes y seguro de apertura. No use una escalera rajada, floja, doblada o manchada con grasa o pintura resbalosa.",
+            "en": "Check rungs, non-slip feet, and spreader locks. Do not use a ladder that is cracked, loose, bent, or coated with grease or slippery paint."
+          },
+          "imageKey": "ladder_inspect"
+        },
+        {
+          "title": {
+            "es": "2. Apoye en piso firme y plano",
+            "en": "2. Set on firm, level ground"
+          },
+          "body": {
+            "es": "Coloque la escalera sobre una superficie pareja y estable. Nunca la apoye sobre cubetas, ladrillos, cajas ni lodo blando.",
+            "en": "Place the ladder on a flat, stable surface. Never prop it on buckets, bricks, boxes, or soft mud."
+          },
+          "imageKey": "ladder"
+        },
+        {
+          "title": {
+            "es": "3. Tres puntos de apoyo",
+            "en": "3. Three points of contact"
+          },
+          "body": {
+            "es": "Suba y baje siempre mirando hacia la escalera. Mantenga dos manos y un pie, o dos pies y una mano, firmes en todo momento.",
+            "en": "Always face the ladder while climbing up or down. Keep two hands and one foot, or two feet and one hand, firmly on it."
+          },
+          "imageKey": "ladder_three_points"
+        },
+        {
+          "title": {
+            "es": "4. No se estire hacia los lados",
+            "en": "4. Do not overreach"
+          },
+          "body": {
+            "es": "Mantenga el cuerpo centrado entre los rieles. Si no alcanza el punto de trabajo, baje y mueva la escalera en lugar de inclinarse.",
+            "en": "Keep your body centered between the side rails. If you cannot reach your work, climb down and move the ladder instead of leaning."
+          },
+          "imageKey": "ladder"
+        },
+        {
+          "title": {
+            "es": "5. Manos libres al subir",
+            "en": "5. Keep hands free"
+          },
+          "body": {
+            "es": "No suba cargando herramientas pesadas o botes de pintura en la mano. Use un cinturón seguro o pida que se los alcancen cuando ya esté estable.",
+            "en": "Do not climb while holding heavy tools or paint cans. Use a tool belt or have items handed up once you are steady."
+          },
+          "imageKey": "ladder_inspect"
+        },
+        {
+          "title": {
+            "es": "6. Cuidado con puertas y cables",
+            "en": "6. Watch doors and power lines"
+          },
+          "body": {
+            "es": "Si usa una escalera frente a una puerta, avise y bloquee el paso. Aléjese siempre de cables eléctricos aéreos y elija escalera no conductora si hay electricidad cerca.",
+            "en": "If placing a ladder in front of a door, warn others and block it off. Stay away from overhead power lines and use a non-conductive ladder around electricity."
+          },
+          "imageKey": "electric_danger"
+        }
+      ],
+      "questions": [
+        {
+          "prompt": {
+            "es": "¿Qué significa mantener tres puntos de apoyo en una escalera?",
+            "en": "What does keeping three points of contact on a ladder mean?"
+          },
+          "options": {
+            "es": [
+              "Subir mirando hacia afuera para ver mejor",
+              "Tener siempre dos manos y un pie, o dos pies y una mano sobre la escalera",
+              "Apoyar la escalera en una caja"
+            ],
+            "en": [
+              "Climbing while facing outward to see better",
+              "Keeping two hands and one foot, or two feet and one hand on the ladder",
+              "Resting the ladder on a box"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Tres puntos de contacto le dan estabilidad constante si un pie o una mano resbala.",
+            "en": "Three points of contact help keep you steady if one hand or foot slips."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Dónde es seguro apoyar una escalera?",
+            "en": "Where is it safe to place a ladder?"
+          },
+          "options": {
+            "es": [
+              "Sobre una superficie firme, nivelada y libre de aceite o agua",
+              "Encima de cubetas vacías para alcanzar más alto",
+              "Sobre tierra suelta sin asegurar"
+            ],
+            "en": [
+              "On a firm, level surface free of oil or water",
+              "On top of empty buckets to reach higher",
+              "On loose, unstable dirt"
+            ]
+          },
+          "correctIndex": 0,
+          "explanation": {
+            "es": "Una base firme y plana evita que la escalera se mueva, se hunda o se voltee.",
+            "en": "A firm, flat base keeps the ladder from shifting, sinking, or tipping."
+          }
+        },
+        {
+          "prompt": {
+            "es": "Si desde la escalera no alcanza a pintar un rincón hacia un lado, ¿qué debe hacer?",
+            "en": "If you cannot reach a spot to the side from your ladder, what should you do?"
+          },
+          "options": {
+            "es": [
+              "Estirar el brazo todo lo posible",
+              "Bajar, mover la escalera al nuevo punto y volver a subir",
+              "Pararse en un solo pie en la orilla"
+            ],
+            "en": [
+              "Stretch your arm out as far as possible",
+              "Climb down, move the ladder to the spot, and climb back up",
+              "Stand on one foot at the edge"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Estirarse demasiado saca su peso del centro y puede hacer que la escalera se deslice o caiga.",
+            "en": "Overreaching shifts your weight off center and can make the ladder tip or slide."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Cómo conviene llevar herramientas o materiales al subir una escalera?",
+            "en": "How should you handle tools or supplies while climbing a ladder?"
+          },
+          "options": {
+            "es": [
+              "Cargándolos todos en un brazo",
+              "Subir con las manos libres usando cinturón o pidiendo ayuda desde abajo",
+              "Lanzándolos hacia arriba"
+            ],
+            "en": [
+              "Carrying them all in one arm",
+              "Climb hands-free using a tool belt or getting help from below",
+              "Tossing them upward"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Tener las manos libres permite sujetarse firme de los peldaños al subir y bajar.",
+            "en": "Free hands let you keep a solid grip while going up and down."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Qué escalera NO debe usarse cerca de cables o equipos eléctricos?",
+            "en": "Which ladder should you NOT use near wires or electrical gear?"
+          },
+          "options": {
+            "es": [
+              "Una escalera metálica que conduce electricidad",
+              "Una escalera seca y no conductora en buen estado",
+              "Ninguna revisión hace falta"
+            ],
+            "en": [
+              "A metal ladder that conducts electricity",
+              "A dry, non-conductive ladder in good condition",
+              "No inspection is needed"
+            ]
+          },
+          "correctIndex": 0,
+          "explanation": {
+            "es": "El metal conduce la electricidad y puede causar una descarga grave si toca un cable o equipo con corriente.",
+            "en": "Metal conducts electricity and can cause severe shock if it contacts energized wires or equipment."
+          }
+        }
+      ]
+    },
+    {
+      "id": "heat_safety",
+      "icon": "heat",
+      "durationMinutes": 5,
+      "isDraft": true,
+      "draftNotice": {
+        "es": "Borrador: pendiente de revisión por un experto en seguridad",
+        "en": "Draft: pending review by a safety expert"
+      },
+      "title": {
+        "es": "Calor extremo",
+        "en": "Extreme heat"
+      },
+      "summary": {
+        "es": "Hidratación, descansos a la sombra y señales de alarma cuando sube la temperatura.",
+        "en": "Hydration, shade breaks, and warning signs when temperatures rise."
+      },
+      "cards": [
+        {
+          "title": {
+            "es": "1. Tome agua con frecuencia",
+            "en": "1. Drink water regularly"
+          },
+          "body": {
+            "es": "Tome agua fresca durante toda la jornada, incluso antes de sentir sed. Evite depender de refrescos muy azucarados o bebidas energéticas.",
+            "en": "Drink cool water throughout the shift, even before you feel thirsty. Do not rely on sugary sodas or energy drinks."
+          },
+          "imageKey": "heat_water"
+        },
+        {
+          "title": {
+            "es": "2. Descanse en la sombra",
+            "en": "2. Rest in the shade"
+          },
+          "body": {
+            "es": "Haga pausas regulares en un lugar fresco o con sombra para que el cuerpo se recupere. Aflójese la ropa pesada durante el descanso.",
+            "en": "Take regular breaks in a cool or shaded area so your body can recover. Loosen heavy gear while resting."
+          },
+          "imageKey": "heat_shade"
+        },
+        {
+          "title": {
+            "es": "3. Acostúmbrese poco a poco",
+            "en": "3. Ease into hot work"
+          },
+          "body": {
+            "es": "Quien es nuevo o regresa de varios días fuera resiste menos el calor. Aumente el ritmo poco a poco durante los primeros días de calor.",
+            "en": "Workers who are new or returning after time away handle heat less well. Build up the pace gradually during hot weather."
+          },
+          "imageKey": "heat"
+        },
+        {
+          "title": {
+            "es": "4. Use ropa ligera y protección",
+            "en": "4. Wear light clothing and protection"
+          },
+          "body": {
+            "es": "Si el trabajo lo permite, use ropa fresca, transpirable y de colores claros, sombrero o visera, y cuide sus ojos y piel del sol directo.",
+            "en": "When the job allows, wear light-colored, breathable clothing, a brimmed hat or visor, and protect your skin and eyes from direct sun."
+          },
+          "imageKey": "heat_shade"
+        },
+        {
+          "title": {
+            "es": "5. Reconozca las señales",
+            "en": "5. Know the warning signs"
+          },
+          "body": {
+            "es": "Mareo, dolor de cabeza, náuseas, debilidad, calambres o confusión son señales serias. No las ignore ni siga trabajando para aguantar.",
+            "en": "Dizziness, headache, nausea, weakness, cramps, or confusion are serious warning signs. Do not ignore them or try to push through."
+          },
+          "imageKey": "falls_team"
+        },
+        {
+          "title": {
+            "es": "6. Actúe rápido en equipo",
+            "en": "6. Act fast as a crew"
+          },
+          "body": {
+            "es": "Si un compañero se siente mal, llévelo a la sombra, avise al supervisor, ayúdele a refrescarse y pida ayuda médica de inmediato si está confundido o se desmaya.",
+            "en": "If a coworker feels ill, move them to shade, tell the supervisor, help cool them down, and call for medical help right away if confused or fainting."
+          },
+          "imageKey": "heat_water"
+        }
+      ],
+      "questions": [
+        {
+          "prompt": {
+            "es": "¿Cuándo debe tomar agua en un día caluroso?",
+            "en": "When should you drink water on a hot day?"
+          },
+          "options": {
+            "es": [
+              "Solo cuando tenga mucha sed",
+              "Con frecuencia durante todo el día, antes de sentir sed",
+              "Solo al terminar la jornada"
+            ],
+            "en": [
+              "Only when you feel very thirsty",
+              "Regularly throughout the day, before you feel thirsty",
+              "Only after the shift ends"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Cuando llega la sed el cuerpo ya empezó a perder líquidos. Tomar agua seguido ayuda a prevenir el malestar.",
+            "en": "By the time you feel thirsty your body is already losing fluids. Drinking regularly helps prevent heat illness."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Qué bebidas es mejor evitar como hidratación principal bajo el sol?",
+            "en": "Which drinks are best to avoid as main hydration in the sun?"
+          },
+          "options": {
+            "es": [
+              "Agua fresca",
+              "Bebidas energéticas y refrescos muy azucarados",
+              "Agua servida en pausas regulares"
+            ],
+            "en": [
+              "Cool water",
+              "Energy drinks and heavy sugary sodas",
+              "Water during scheduled breaks"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Las bebidas energéticas o con mucha azúcar no reemplazan bien el agua fresca durante el esfuerzo físico.",
+            "en": "Energy drinks and heavily sweetened sodas do not replace plain cool water during physical work."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Cuál es una señal de alarma por calor?",
+            "en": "Which is a warning sign of heat illness?"
+          },
+          "options": {
+            "es": [
+              "Mareo, náuseas, dolor de cabeza o confusión",
+              "Sentirse descansado y alerta",
+              "Tener el uniforme seco"
+            ],
+            "en": [
+              "Dizziness, nausea, headache, or confusion",
+              "Feeling rested and alert",
+              "Having a dry uniform"
+            ]
+          },
+          "correctIndex": 0,
+          "explanation": {
+            "es": "Estos síntomas indican que el cuerpo se está sobrecalentando y necesita pausa, sombra y atención.",
+            "en": "These symptoms show the body is overheating and needs rest, shade, and attention."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Qué debe hacer si un compañero se ve mareado o confundido por el calor?",
+            "en": "What should you do if a coworker seems dizzy or confused from the heat?"
+          },
+          "options": {
+            "es": [
+              "Decirle que siga trabajando un poco más",
+              "Dejarlo solo en el camión cerrado",
+              "Llevarlo a la sombra, avisar, refrescarlo y pedir ayuda médica si es grave"
+            ],
+            "en": [
+              "Tell them to keep working a bit longer",
+              "Leave them alone in a parked truck",
+              "Move them to shade, alert the supervisor, cool them, and get medical help if severe"
+            ]
+          },
+          "correctIndex": 2,
+          "explanation": {
+            "es": "La confusión o el desmayo son emergencias. Nunca deje sola a una persona con malestar por calor.",
+            "en": "Confusion or fainting is an emergency. Never leave someone with heat illness alone."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Quién necesita cuidado especial durante los primeros días de calor fuerte?",
+            "en": "Who needs extra care during the first hot days of work?"
+          },
+          "options": {
+            "es": [
+              "Los trabajadores nuevos o que regresan tras varios días sin trabajar al sol",
+              "Nadie, todos resisten igual desde el primer día",
+              "Solo quienes trabajan bajo techo"
+            ],
+            "en": [
+              "New workers or those returning after days away from outdoor heat",
+              "No one, everyone handles heat the same from day one",
+              "Only people working indoors"
+            ]
+          },
+          "correctIndex": 0,
+          "explanation": {
+            "es": "El cuerpo necesita tiempo para acostumbrarse al calor; por eso conviene ir aumentando el esfuerzo de forma gradual.",
+            "en": "The body needs time to adjust to heat, so pacing work gradually is important."
+          }
+        }
+      ]
+    },
+    {
+      "id": "electrical_safety",
+      "icon": "electric",
+      "durationMinutes": 5,
+      "isDraft": true,
+      "draftNotice": {
+        "es": "Borrador: pendiente de revisión por un experto en seguridad",
+        "en": "Draft: pending review by a safety expert"
+      },
+      "title": {
+        "es": "Riesgo eléctrico",
+        "en": "Electrical safety"
+      },
+      "summary": {
+        "es": "Cómo revisar cables, mantener distancia del agua y prevenir descargas en el trabajo.",
+        "en": "How to check cords, keep water away, and prevent electrical shocks on the job."
+      },
+      "cards": [
+        {
+          "title": {
+            "es": "1. Revise cables y enchufes",
+            "en": "1. Check cords and plugs"
+          },
+          "body": {
+            "es": "Antes de enchufar una herramienta o extensión, mire que el cable no esté pelado, cortado o quemado y que las clavijas estén completas y firmes.",
+            "en": "Before plugging in a tool or extension cord, make sure the cord is not frayed, cut, or burned and the prongs are intact."
+          },
+          "imageKey": "electric"
+        },
+        {
+          "title": {
+            "es": "2. Agua y electricidad no se mezclan",
+            "en": "2. Water and power do not mix"
+          },
+          "body": {
+            "es": "Nunca toque enchufes ni herramientas eléctricas con las manos mojadas o parado en charcos. Proteja las extensiones de la lluvia y mangueras.",
+            "en": "Never handle plugs or power tools with wet hands or while standing in puddles. Keep cords protected from rain and hoses."
+          },
+          "imageKey": "electric_danger"
+        },
+        {
+          "title": {
+            "es": "3. No sobrecargue los contactos",
+            "en": "3. Do not overload outlets"
+          },
+          "body": {
+            "es": "Evite conectar demasiadas herramientas en una misma extensión o regleta. Si un cable se siente caliente o huele a quemado, desconéctelo con cuidado y avise.",
+            "en": "Avoid plugging too many tools into one cord or strip. If a cord feels hot or smells burnt, shut off power safely and report it."
+          },
+          "imageKey": "electric"
+        },
+        {
+          "title": {
+            "es": "4. Cuide cables aéreos y enterrados",
+            "en": "4. Watch overhead and buried lines"
+          },
+          "body": {
+            "es": "Antes de levantar escaleras, podar ramas altas o cavar en un patio, revise si hay líneas eléctricas arriba o bajo tierra. Ante la duda, deténgase y consulte.",
+            "en": "Before raising ladders, trimming tall branches, or digging in a yard, check for overhead or buried power lines. If unsure, stop and ask."
+          },
+          "imageKey": "electric_danger"
+        },
+        {
+          "title": {
+            "es": "5. Desenchufe antes de ajustar",
+            "en": "5. Unplug before adjusting"
+          },
+          "body": {
+            "es": "Desconecte la herramienta antes de cambiar discos, brocas o limpiar restos. No jale del cable; sujete siempre el enchufe para desconectar.",
+            "en": "Unplug the tool before changing blades, bits, or clearing jams. Hold the plug—never yank the cord—to disconnect."
+          },
+          "imageKey": "electric"
+        },
+        {
+          "title": {
+            "es": "6. Respete paneles y cables caídos",
+            "en": "6. Respect panels and downed lines"
+          },
+          "body": {
+            "es": "Solo personal capacitado y autorizado debe abrir o reparar tableros eléctricos. Si ve un cable caído, mantenga a todos lejos y avise de inmediato.",
+            "en": "Only trained, authorized workers should open or repair electrical panels. If you see a downed wire, keep everyone back and report it immediately."
+          },
+          "imageKey": "falls_team"
+        }
+      ],
+      "questions": [
+        {
+          "prompt": {
+            "es": "¿Qué debe hacer si encuentra una extensión con el cable pelado o dañado?",
+            "en": "What should you do if you find an extension cord with exposed or damaged wires?"
+          },
+          "options": {
+            "es": [
+              "Cubrirla con cinta común y seguir usándola",
+              "No usarla, retirarla del servicio y avisar al supervisor",
+              "Usarla solo si está seco"
+            ],
+            "en": [
+              "Wrap it with regular tape and keep using it",
+              "Do not use it, take it out of service, and tell the supervisor",
+              "Use it only when the ground is dry"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Un cable dañado puede dar una descarga o provocar un incendio. Debe apartarse y reemplazarse.",
+            "en": "A damaged cord can shock someone or start a fire. It should be removed and replaced."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Cuál es la forma correcta de desconectar una herramienta eléctrica?",
+            "en": "What is the right way to unplug a power tool?"
+          },
+          "options": {
+            "es": [
+              "Jalar el cable desde lejos",
+              "Sujetar firmemente el enchufe y retirarlo",
+              "Golpear el contacto con la mano mojada"
+            ],
+            "en": [
+              "Yank the cord from a distance",
+              "Grip the plug firmly and pull it out",
+              "Hit the outlet with a wet hand"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Jalar el cable afloja las conexiones internas y aumenta el riesgo de cortocircuito.",
+            "en": "Pulling the cord loosens internal wires and increases the risk of a short or shock."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Qué precaución debe tomar antes de podar árboles o cavar en un jardín?",
+            "en": "What should you check before trimming trees or digging in a yard?"
+          },
+          "options": {
+            "es": [
+              "Revisar si existen cables eléctricos aéreos o enterrados",
+              "No hace falta revisar nada en patios pequeños",
+              "Usar una escalera metálica cerca de los cables"
+            ],
+            "en": [
+              "Check for overhead or underground power lines",
+              "Nothing needs checking in small yards",
+              "Use a metal ladder close to the wires"
+            ]
+          },
+          "correctIndex": 0,
+          "explanation": {
+            "es": "Las herramientas largas y las palas pueden tocar líneas con corriente si no se revisa primero el lugar.",
+            "en": "Long tools and shovels can hit live lines if you do not check the area first."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Cuándo es seguro trabajar con herramientas eléctricas parado en un charco?",
+            "en": "When is it safe to use plugged-in power tools while standing in a puddle?"
+          },
+          "options": {
+            "es": [
+              "Nunca, el agua aumenta el riesgo de descarga eléctrica",
+              "Cuando la herramienta es nueva",
+              "Cuando se trabaja rápido"
+            ],
+            "en": [
+              "Never, water raises the risk of electrical shock",
+              "Whenever the tool is brand new",
+              "When finishing the task quickly"
+            ]
+          },
+          "correctIndex": 0,
+          "explanation": {
+            "es": "El agua facilita el paso de la corriente eléctrica hacia el cuerpo y puede causar daños graves.",
+            "en": "Water helps electrical current travel through the body and can cause severe harm."
+          }
+        },
+        {
+          "prompt": {
+            "es": "Si ve un cable eléctrico caído en el suelo, ¿qué debe hacer?",
+            "en": "If you see a downed power line on the ground, what should you do?"
+          },
+          "options": {
+            "es": [
+              "Moverlo con un palo seco",
+              "Acercarse para ver si tiene corriente",
+              "Mantenerse lejos, alejar a los demás y avisar de inmediato"
+            ],
+            "en": [
+              "Move it with a dry stick",
+              "Walk closer to see if it is live",
+              "Stay far away, keep others back, and report it right away"
+            ]
+          },
+          "correctIndex": 2,
+          "explanation": {
+            "es": "Todo cable caído debe tratarse como peligroso aunque no haga chispas ni ruido.",
+            "en": "Treat every downed wire as dangerous even if it makes no sparks or noise."
+          }
+        }
+      ]
+    },
+    {
+      "id": "chemical_safety",
+      "icon": "chemical",
+      "durationMinutes": 5,
+      "isDraft": true,
+      "draftNotice": {
+        "es": "Borrador: pendiente de revisión por un experto en seguridad",
+        "en": "Draft: pending review by a safety expert"
+      },
+      "title": {
+        "es": "Productos químicos y etiquetas",
+        "en": "Chemicals and labels"
+      },
+      "summary": {
+        "es": "Cómo leer etiquetas, no mezclar productos de limpieza y proteger piel, ojos y respiración.",
+        "en": "How to read labels, avoid dangerous mixes, and protect skin, eyes, and breathing."
+      },
+      "cards": [
+        {
+          "title": {
+            "es": "1. Lea la etiqueta primero",
+            "en": "1. Read the label first"
+          },
+          "body": {
+            "es": "Antes de abrir un limpiador, solvente, pintura o fertilizante, lea la etiqueta para saber sus riesgos, cómo usarlo y qué protección necesita.",
+            "en": "Before opening any cleaner, solvent, paint, or yard product, read the label to learn its hazards, instructions, and needed gear."
+          },
+          "imageKey": "chemical_label"
+        },
+        {
+          "title": {
+            "es": "2. Nunca mezcle productos",
+            "en": "2. Never mix products"
+          },
+          "body": {
+            "es": "Mezclar químicos de limpieza, como cloro con otros líquidos, puede liberar vapores muy dañinos. Use cada producto por separado según su etiqueta.",
+            "en": "Mixing cleaning chemicals, such as bleach with other liquids, can create dangerous fumes. Use each product separately as directed."
+          },
+          "imageKey": "chemical"
+        },
+        {
+          "title": {
+            "es": "3. Conserve envases con etiqueta",
+            "en": "3. Keep labeled containers"
+          },
+          "body": {
+            "es": "Mantenga los productos en su envase original o en uno debidamente etiquetado. Nunca guarde líquidos de limpieza o químicos en botellas de agua o bebida.",
+            "en": "Keep products in their original or clearly labeled containers. Never put cleaners or chemicals into water or drink bottles."
+          },
+          "imageKey": "chemical_label"
+        },
+        {
+          "title": {
+            "es": "4. Use protección y ventilación",
+            "en": "4. Use protection and fresh air"
+          },
+          "body": {
+            "es": "Póngase guantes adecuados y gafas si el producto puede salpicar. Trabaje en zonas con buen aire o abra ventanas y puertas antes de empezar.",
+            "en": "Wear proper gloves and eye protection if a product can splash. Work with good airflow and open doors or windows before starting."
+          },
+          "imageKey": "chemical"
+        },
+        {
+          "title": {
+            "es": "5. Conozca dónde están las hojas y el agua",
+            "en": "5. Know safety info and wash areas"
+          },
+          "body": {
+            "es": "Pregunte al supervisor dónde están las hojas de información de los productos y el lugar para lavarse ojos o manos si ocurre una salpicadura.",
+            "en": "Ask your supervisor where product safety sheets are kept and where to wash eyes or hands if a splash happens."
+          },
+          "imageKey": "heat_water"
+        },
+        {
+          "title": {
+            "es": "6. Guarde todo bien cerrado",
+            "en": "6. Store tightly closed"
+          },
+          "body": {
+            "es": "Al terminar, cierre bien cada envase y guárdelo en un lugar seguro, fresco y lejos del sol, chispas, comida o alcance de otras personas.",
+            "en": "When done, close every container tightly and store it safely away from heat, sparks, food, and unauthorized reach."
+          },
+          "imageKey": "chemical_label"
+        }
+      ],
+      "questions": [
+        {
+          "prompt": {
+            "es": "¿Qué es lo primero que debe hacer antes de usar un producto químico desconocido?",
+            "en": "What is the first thing to do before using an unfamiliar chemical product?"
+          },
+          "options": {
+            "es": [
+              "Olerlo directo del envase",
+              "Leer la etiqueta y seguir sus indicaciones y equipo de protección",
+              "Mezclarlo con otro limpiador para ver si funciona mejor"
+            ],
+            "en": [
+              "Smell it straight from the bottle",
+              "Read the label and follow its instructions and protection guidance",
+              "Mix it with another cleaner to see if it works better"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "La etiqueta explica los riesgos, el modo seguro de uso y la protección necesaria.",
+            "en": "The label explains hazards, safe handling steps, and required protective gear."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Por qué no debe mezclar cloro con otros limpiadores?",
+            "en": "Why should you never mix bleach with other cleaners?"
+          },
+          "options": {
+            "es": [
+              "Porque puede producir vapores tóxicos muy peligrosos",
+              "Porque solo cuesta más dinero",
+              "Porque cambia de color el envase"
+            ],
+            "en": [
+              "Because it can release very dangerous toxic fumes",
+              "Only because it costs more money",
+              "Because it changes the bottle color"
+            ]
+          },
+          "correctIndex": 0,
+          "explanation": {
+            "es": "Algunas mezclas liberan gases que irritan o dañan gravemente los pulmones y los ojos.",
+            "en": "Certain mixtures create gases that can severely hurt the lungs and eyes."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿En qué envase NO se debe guardar nunca un limpiador o solvente?",
+            "en": "Which container should you NEVER use to store a cleaner or solvent?"
+          },
+          "options": {
+            "es": [
+              "En su envase original bien cerrado",
+              "En botellas de agua, refresco o envases de comida",
+              "En un envase autorizado con etiqueta clara"
+            ],
+            "en": [
+              "Its original tightly closed container",
+              "Water bottles, soda bottles, or food containers",
+              "An approved container with a clear label"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Alguien puede confundirlo con una bebida y sufrir una intoxicación grave.",
+            "en": "Someone could mistake it for a drink and be seriously poisoned."
+          }
+        },
+        {
+          "prompt": {
+            "es": "¿Qué ayuda a reducir el riesgo de vapores al limpiar espacios cerrados?",
+            "en": "What helps lower fume risk when cleaning indoor spaces?"
+          },
+          "options": {
+            "es": [
+              "Cerrar todas las puertas y ventanas",
+              "Mantener buena ventilación y abrir puertas o ventanas",
+              "Usar el doble de producto"
+            ],
+            "en": [
+              "Closing all doors and windows",
+              "Keeping good airflow by opening doors or windows",
+              "Using twice as much product"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "El aire fresco evita que los vapores fuertes se concentren donde usted respira.",
+            "en": "Fresh air keeps strong fumes from building up where you breathe."
+          }
+        },
+        {
+          "prompt": {
+            "es": "Si un químico salpica la piel o los ojos, ¿qué debe hacer?",
+            "en": "If a chemical splashes on skin or eyes, what should you do?"
+          },
+          "options": {
+            "es": [
+              "Seguir trabajando y lavarse al final del día",
+              "Lavar de inmediato con abundante agua y avisar al supervisor",
+              "Taparlo con un trapo sucio"
+            ],
+            "en": [
+              "Keep working and wash at the end of the day",
+              "Rinse right away with plenty of water and tell the supervisor",
+              "Cover it with a dirty rag"
+            ]
+          },
+          "correctIndex": 1,
+          "explanation": {
+            "es": "Enjuagar rápidamente con agua ayuda a reducir el daño y permite recibir atención oportuna.",
+            "en": "Rinsing quickly with water helps reduce injury and lets you get help promptly."
+          }
+        }
+      ]
+    }
+  ]
+}

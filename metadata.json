@@ -1,0 +1,6 @@
+{
+  "name": "Obra Segura",
+  "description": "Capacitaciones cortas de seguridad laboral sin internet, con asistencia, firma digital y constancia en PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
