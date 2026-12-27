@@ -13,9 +13,13 @@ import com.example.data.local.SessionParticipantEntity
 import com.example.data.local.TrainingSessionEntity
 import com.example.data.local.WorkerEntity
 import com.example.data.model.AppSettings
+import com.example.data.model.FontSizeOption
 import com.example.data.model.ParticipantStatus
 import com.example.util.BackupHelper
+import com.example.util.BackupLimitExceededException
 import com.example.util.SecurityCrypto
+import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -178,7 +182,7 @@ class BackupWalRobolectricTest {
             assertEquals(2, inspection.sessionCount)
             assertEquals(3, inspection.participantCount)
             assertEquals(2, inspection.signatureCount)
-            assertEquals(2, inspection.dbVersion)
+            assertEquals(3, inspection.dbVersion)
 
             // Restore into a DIFFERENT signatures directory (simulating another phone)
             val restoreResult = BackupHelper.commitStagedRestore(
@@ -333,6 +337,444 @@ class BackupWalRobolectricTest {
         )
         assertFalse("Recent real backup resets 30-day reminder", recentlyBackedUp.needsBackupReminder)
         assertTrue(now > 0L)
+    }
+
+    @Test
+    fun backupSettings_includesNonSensitivePreferencesAndExcludesPinAndRecovery() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "test_wal_settings_backup.db"
+        val sigDir = File(context.cacheDir, "settings_sigs_test").apply {
+            deleteRecursively(); mkdirs()
+        }
+        val backupFile = File(context.cacheDir, "settings_backup.obraseg").apply { delete() }
+        context.deleteDatabase(dbName)
+
+        val db = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            db.workerDao().insert(WorkerEntity(fullName = "Diego", trade = "Pintura"))
+            val settings = AppSettings(
+                onboardingCompleted = true,
+                companyName = "Pinturas Sur LLC",
+                supervisorName = "Marta Ruiz",
+                languageCode = "en",
+                fontSize = FontSizeOption.LARGE,
+                reminderDays = 60,
+                autoReadEnabled = true,
+                supervisorPinHash = "SECRET_PIN_HASH_NEVER_EXPORT",
+                supervisorPinSalt = "SECRET_PIN_SALT_NEVER_EXPORT",
+                recoveryCodeHash = "SECRET_REC_HASH_NEVER_EXPORT",
+                recoveryCodeSalt = "SECRET_REC_SALT_NEVER_EXPORT",
+            )
+            val summary = BackupHelper.createEncryptedBackupToFile(
+                context = context,
+                roomDb = db,
+                dbFile = context.getDatabasePath(dbName),
+                sigDir = sigDir,
+                destFile = backupFile,
+                password = "StrongPassword99",
+                settings = settings,
+            ).getOrThrow()
+            assertTrue(summary.hasSettings)
+
+            // Inspect raw decrypted ZIP to guarantee zero PIN/recovery keys leaked
+            val plainZip = SecurityCrypto.decryptBackupBytes(backupFile.readBytes(), "StrongPassword99")
+            val zipText = String(plainZip, Charsets.UTF_8)
+            assertFalse("PIN hash must never be in backup", zipText.contains("SECRET_PIN_HASH"))
+            assertFalse("PIN salt must never be in backup", zipText.contains("SECRET_PIN_SALT"))
+            assertFalse("Recovery hash must never be in backup", zipText.contains("SECRET_REC_HASH"))
+            assertFalse("Recovery salt must never be in backup", zipText.contains("SECRET_REC_SALT"))
+
+            val inspection = BackupHelper.inspectBackupBytes(context, backupFile.readBytes(), "StrongPassword99")
+            try {
+                val s = inspection.restoredSettings!!
+                assertEquals("Pinturas Sur LLC", s.companyName)
+                assertEquals("Marta Ruiz", s.supervisorName)
+                assertEquals("en", s.languageCode)
+                assertEquals("large", s.fontSizeKey)
+                assertEquals(60, s.reminderDays)
+                assertEquals(true, s.autoReadEnabled)
+            } finally {
+                inspection.dispose()
+            }
+        } finally {
+            db.close()
+            context.deleteDatabase(dbName)
+            sigDir.deleteRecursively()
+            backupFile.delete()
+        }
+    }
+
+    @Test
+    fun legacyV2BackupWithoutSettingsAnd6CharPassword_restoresCleanly() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val legacyDbName = "test_legacy_v2_src.db"
+        val targetDbName = "test_legacy_v2_target.db"
+        val sigDir = File(context.cacheDir, "legacy_v2_sigs").apply {
+            deleteRecursively(); mkdirs()
+        }
+        context.deleteDatabase(legacyDbName)
+        context.deleteDatabase(targetDbName)
+
+        // Manually build a genuine v2 SQLite DB (no participantLanguage column)
+        val legacyDbFile = context.getDatabasePath(legacyDbName)
+        legacyDbFile.parentFile?.mkdirs()
+        val raw = SQLiteDatabase.openOrCreateDatabase(legacyDbFile, null)
+        raw.execSQL(
+            """
+            CREATE TABLE `workers` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `fullName` TEXT NOT NULL,
+                `trade` TEXT NOT NULL,
+                `isArchived` INTEGER NOT NULL,
+                `createdAtMillis` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        raw.execSQL(
+            """
+            CREATE TABLE `training_sessions` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `sessionUuid` TEXT NOT NULL,
+                `courseId` TEXT NOT NULL,
+                `courseTitleEs` TEXT NOT NULL,
+                `courseTitleEn` TEXT NOT NULL,
+                `courseVersion` TEXT NOT NULL,
+                `courseWasDraft` INTEGER NOT NULL,
+                `companyName` TEXT NOT NULL,
+                `supervisorName` TEXT NOT NULL,
+                `jobSite` TEXT NOT NULL,
+                `talkLanguage` TEXT NOT NULL,
+                `isLegacyGroup` INTEGER NOT NULL,
+                `createdAtMillis` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        raw.execSQL(
+            """
+            CREATE TABLE `session_participants` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `sessionId` INTEGER NOT NULL,
+                `workerId` INTEGER NOT NULL,
+                `workerName` TEXT NOT NULL,
+                `workerTrade` TEXT NOT NULL,
+                `correctAnswers` INTEGER NOT NULL,
+                `totalQuestions` INTEGER NOT NULL,
+                `scorePercent` INTEGER NOT NULL,
+                `status` TEXT NOT NULL,
+                `signaturePath` TEXT NOT NULL,
+                `signedAtMillis` INTEGER NOT NULL,
+                `isLegacyGroup` INTEGER NOT NULL,
+                FOREIGN KEY(`sessionId`) REFERENCES `training_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        raw.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_training_sessions_sessionUuid` ON `training_sessions` (`sessionUuid`)",
+        )
+        raw.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_session_participants_sessionId` ON `session_participants` (`sessionId`)",
+        )
+        raw.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_session_participants_workerId` ON `session_participants` (`workerId`)",
+        )
+        raw.execSQL(
+            """
+            CREATE TABLE `training_records` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `courseId` TEXT NOT NULL,
+                `courseTitleEs` TEXT NOT NULL,
+                `courseTitleEn` TEXT NOT NULL,
+                `companyName` TEXT NOT NULL,
+                `workerIdsCsv` TEXT NOT NULL,
+                `workerNamesCsv` TEXT NOT NULL,
+                `correctAnswers` INTEGER NOT NULL,
+                `totalQuestions` INTEGER NOT NULL,
+                `scorePercent` INTEGER NOT NULL,
+                `passed` INTEGER NOT NULL,
+                `signaturePath` TEXT NOT NULL,
+                `completedAtMillis` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        raw.execSQL("INSERT INTO workers VALUES (1, 'Elena Cruz', 'Limpieza', 0, 1700000000000)")
+        raw.execSQL(
+            """
+            INSERT INTO training_sessions VALUES (
+                1, 'legacy-v2-uuid', 'falls', 'Caídas', 'Falls', '', 1,
+                'Empresa Antigua', 'Sup', 'Obra', 'es', 0, 1700000000000
+            )
+            """.trimIndent(),
+        )
+        raw.execSQL(
+            """
+            INSERT INTO session_participants VALUES (
+                1, 1, 1, 'Elena Cruz', 'Limpieza', 5, 5, 100, 'PASSED', '', 1700000005000, 0
+            )
+            """.trimIndent(),
+        )
+        raw.version = 2
+        raw.close()
+
+        // Package ZIP with NO settings JSON, encrypt with legacy 6-char password
+        val zipBytes = ByteArrayOutputStream().use { baos ->
+            ZipOutputStream(baos).use { zos ->
+                zos.putNextEntry(ZipEntry("db/obra_segura.db"))
+                zos.write(legacyDbFile.readBytes())
+                zos.closeEntry()
+            }
+            baos.toByteArray()
+        }
+        val encryptedLegacy = SecurityCrypto.encryptBackupBytes(zipBytes, "123456")
+
+        try {
+            val inspection = BackupHelper.inspectBackupBytes(context, encryptedLegacy, "123456")
+            assertEquals(2, inspection.dbVersion)
+            assertEquals(1, inspection.workerCount)
+            assertEquals(1, inspection.sessionCount)
+            assertEquals(null, inspection.restoredSettings)
+
+            val commitRes = BackupHelper.commitStagedRestore(
+                context = context,
+                inspection = inspection,
+                databaseName = targetDbName,
+                targetSigDir = sigDir,
+                closeRoom = {},
+            )
+            assertTrue("Legacy v2 restore must succeed: ${commitRes.exceptionOrNull()}", commitRes.isSuccess)
+
+            // Opening with Room v3 must run MIGRATION_2_3 seamlessly
+            val opened = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, targetDbName)
+                .addMigrations(ObraSeguraDatabase.MIGRATION_1_2, ObraSeguraDatabase.MIGRATION_2_3)
+                .allowMainThreadQueries()
+                .build()
+            try {
+                val workers = opened.workerDao().observeAll().first()
+                assertEquals(1, workers.size)
+                assertEquals("Elena Cruz", workers[0].fullName)
+                val sessions = opened.trainingSessionDao().observeAllWithParticipants().first()
+                assertEquals(1, sessions.size)
+                assertEquals("es", sessions[0].participants[0].participantLanguage)
+            } finally {
+                opened.close()
+            }
+        } finally {
+            context.deleteDatabase(legacyDbName)
+            context.deleteDatabase(targetDbName)
+            sigDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun inducedRestoreFailure_recoversOriginalDataAndAllowsAddingWorker() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "test_restore_rollback.db"
+        val sigDir = File(context.cacheDir, "rollback_sigs_test").apply {
+            deleteRecursively(); mkdirs()
+        }
+        val backupFile = File(context.cacheDir, "rollback_backup.obraseg").apply { delete() }
+        context.deleteDatabase(dbName)
+
+        val db1 = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            db1.workerDao().insert(WorkerEntity(fullName = "Original Uno", trade = "Albañil"))
+            // Create a backup with 1 worker
+            BackupHelper.createEncryptedBackupToFile(
+                context = context,
+                roomDb = db1,
+                dbFile = context.getDatabasePath(dbName),
+                sigDir = sigDir,
+                destFile = backupFile,
+                password = "BackupPassword1",
+            ).getOrThrow()
+
+            // Add a second worker to LIVE DB (must survive rollback!)
+            db1.workerDao().insert(WorkerEntity(fullName = "Original Dos Vivo", trade = "Limpieza"))
+            assertEquals(2, db1.workerDao().observeAll().first().size)
+
+            val inspection = BackupHelper.inspectBackupBytes(context, backupFile.readBytes(), "BackupPassword1")
+            val result = BackupHelper.commitStagedRestore(
+                context = context,
+                inspection = inspection,
+                databaseName = dbName,
+                targetSigDir = sigDir,
+                closeRoom = { db1.close() },
+                onBeforeVerifyHook = { throw IllegalStateException("Simulated disk failure mid-restore") },
+            )
+            assertTrue("Restore with injected error must return failure", result.isFailure)
+
+            // Marker must be cleaned up because rollback passed integrity check
+            val marker = File(context.filesDir, "pending_restore_rollback.txt")
+            assertFalse("Rollback marker must be cleared after verified recovery", marker.exists())
+
+            // Reopen DB, verify original 2 workers returned, and insert a 3rd worker
+            val db2 = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+                .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+                .allowMainThreadQueries()
+                .build()
+            try {
+                val names = db2.workerDao().observeAll().first().map { it.fullName }.toSet()
+                assertEquals(setOf("Original Uno", "Original Dos Vivo"), names)
+                db2.workerDao().insert(WorkerEntity(fullName = "Nuevo Tras Rollback", trade = "Pintura"))
+                assertEquals(3, db2.workerDao().observeAll().first().size)
+            } finally {
+                db2.close()
+            }
+        } finally {
+            runCatching { db1.close() }
+            context.deleteDatabase(dbName)
+            sigDir.deleteRecursively()
+            backupFile.delete()
+        }
+    }
+
+    @Test
+    fun restoringWithPendingDraft_deletesActiveSessionDraftFile() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "test_restore_draft_cleanup.db"
+        val sigDir = File(context.cacheDir, "draft_cleanup_sigs").apply {
+            deleteRecursively(); mkdirs()
+        }
+        val backupFile = File(context.cacheDir, "draft_cleanup_backup.obraseg").apply { delete() }
+        val draftFile = File(context.filesDir, "active_session_draft.json")
+        context.deleteDatabase(dbName)
+
+        val db = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            db.workerDao().insert(WorkerEntity(fullName = "Mario", trade = "Jardinería"))
+            BackupHelper.createEncryptedBackupToFile(
+                context = context,
+                roomDb = db,
+                dbFile = context.getDatabasePath(dbName),
+                sigDir = sigDir,
+                destFile = backupFile,
+                password = "DraftPassword88",
+            ).getOrThrow()
+
+            // Write an unfinished session draft before restoring
+            draftFile.writeText("""{"sessionUuid":"pending-123","courseId":"falls","participants":[]}""")
+            assertTrue(draftFile.exists())
+
+            val inspection = BackupHelper.inspectBackupBytes(context, backupFile.readBytes(), "DraftPassword88")
+            val result = BackupHelper.commitStagedRestore(
+                context = context,
+                inspection = inspection,
+                databaseName = dbName,
+                targetSigDir = sigDir,
+                closeRoom = { db.close() },
+            )
+            assertTrue(result.isSuccess)
+            assertFalse("Pending draft must be deleted after restore", draftFile.exists())
+        } finally {
+            runCatching { db.close() }
+            draftFile.delete()
+            context.deleteDatabase(dbName)
+            sigDir.deleteRecursively()
+            backupFile.delete()
+        }
+    }
+
+    @Test
+    fun backupCancelOrShortPassword_leavesNoEmptyDestinationFile() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "test_empty_dest.db"
+        val sigDir = File(context.cacheDir, "empty_dest_sigs").apply {
+            deleteRecursively(); mkdirs()
+        }
+        val destFile = File(context.cacheDir, "should_be_deleted.obraseg")
+        context.deleteDatabase(dbName)
+
+        val db = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            // Simulate empty file created by SAF picker before password confirmation
+            destFile.writeBytes(ByteArray(0))
+            assertTrue(destFile.exists())
+
+            // Short password (<8) fails createEncryptedBackupToFile and removes destFile
+            val failed = BackupHelper.createEncryptedBackupToFile(
+                context = context,
+                roomDb = db,
+                dbFile = context.getDatabasePath(dbName),
+                sigDir = sigDir,
+                destFile = destFile,
+                password = "short",
+            )
+            assertTrue(failed.isFailure)
+            assertFalse("Failed backup must delete destination file", destFile.exists())
+
+            // Simulate user cancelling dialog after SAF returned a file URI
+            val cancelledDest = File(context.cacheDir, "cancelled_dest.obraseg").apply {
+                writeBytes(ByteArray(0))
+            }
+            assertTrue(cancelledDest.exists())
+            BackupHelper.deleteUriSafely(context, Uri.fromFile(cancelledDest))
+            assertFalse("Cancelled backup destination URI must be deleted", cancelledDest.exists())
+        } finally {
+            db.close()
+            context.deleteDatabase(dbName)
+            sigDir.deleteRecursively()
+            destFile.delete()
+        }
+    }
+
+    @Test
+    fun zipLimits_rejectExcessiveEntriesAndOversizedPayload() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manyEntriesZip = ByteArrayOutputStream().use { baos ->
+            ZipOutputStream(baos).use { zos ->
+                repeat(12) { idx ->
+                    zos.putNextEntry(ZipEntry("signatures/sig_$idx.png"))
+                    zos.write(ByteArray(16))
+                    zos.closeEntry()
+                }
+            }
+            baos.toByteArray()
+        }
+        val encryptedMany = SecurityCrypto.encryptBackupBytes(manyEntriesZip, "ZipLimitPass1")
+        var limitThrown = false
+        try {
+            BackupHelper.inspectBackupBytes(
+                context = context,
+                encrypted = encryptedMany,
+                password = "ZipLimitPass1",
+                maxEntries = 5,
+            )
+        } catch (_: BackupLimitExceededException) {
+            limitThrown = true
+        }
+        assertTrue("ZIP exceeding maxEntries must throw BackupLimitExceededException", limitThrown)
+
+        val largeEntryZip = ByteArrayOutputStream().use { baos ->
+            ZipOutputStream(baos).use { zos ->
+                zos.putNextEntry(ZipEntry("db/obra_segura.db"))
+                zos.write(ByteArray(4096))
+                zos.closeEntry()
+            }
+            baos.toByteArray()
+        }
+        val encryptedLarge = SecurityCrypto.encryptBackupBytes(largeEntryZip, "ZipLimitPass1")
+        var sizeLimitThrown = false
+        try {
+            BackupHelper.inspectBackupBytes(
+                context = context,
+                encrypted = encryptedLarge,
+                password = "ZipLimitPass1",
+                maxEntryBytes = 512L,
+            )
+        } catch (_: BackupLimitExceededException) {
+            sizeLimitThrown = true
+        }
+        assertTrue("ZIP exceeding maxEntryBytes must throw BackupLimitExceededException", sizeLimitThrown)
     }
 
     private fun writeTestSignature(file: File): File {

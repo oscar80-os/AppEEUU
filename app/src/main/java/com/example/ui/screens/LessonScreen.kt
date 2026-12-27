@@ -32,6 +32,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -69,11 +70,14 @@ fun LessonScreen(
     languageCode: String,
     onBack: () -> Unit,
     onSelectWorkers: (String) -> Unit,
+    autoReadEnabled: Boolean = false,
+    onAutoReadChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val ttsController = remember(context) { TtsController(context) }
     val isSpeaking by ttsController.isSpeaking.collectAsStateWithLifecycle()
     val ttsAvailable by ttsController.isAvailable.collectAsStateWithLifecycle()
+    val ttsReady by ttsController.readyState.collectAsStateWithLifecycle()
     var showTtsError by remember { mutableStateOf(false) }
 
     val pagerState = rememberPagerState(pageCount = { course.cards.size })
@@ -83,9 +87,16 @@ fun LessonScreen(
         onDispose { ttsController.shutdown() }
     }
 
-    LaunchedEffect(pagerState.currentPage, languageCode) {
+    LaunchedEffect(pagerState.currentPage, languageCode, autoReadEnabled, ttsReady) {
         ttsController.stop()
         showTtsError = false
+        if (autoReadEnabled && ttsReady && course.cards.isNotEmpty()) {
+            val card = course.cards[pagerState.currentPage]
+            val extra = card.emergencyNote?.let { ". ${it.get(languageCode)}" } ?: ""
+            val spoken = "${card.title.get(languageCode)}. ${card.body.get(languageCode)}$extra"
+            val ok = ttsController.speak(spoken, languageCode)
+            showTtsError = !ok
+        }
     }
 
     Scaffold(
@@ -163,7 +174,56 @@ fun LessonScreen(
                     DraftNoticeBanner(text = course.draftNotice.get(languageCode))
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                // Always-visible audio controls pinned at top of lesson screen
+                if (course.cards.isNotEmpty()) {
+                    val activeCard = course.cards[pagerState.currentPage]
+                    Spacer(modifier = Modifier.height(10.dp))
+                    PrimaryNavyButton(
+                        text = stringResource(
+                            if (isSpeaking) R.string.lesson_stop else R.string.lesson_listen,
+                        ),
+                        icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                        onClick = {
+                            if (isSpeaking) {
+                                ttsController.stop()
+                            } else {
+                                val extra = activeCard.emergencyNote?.let { ". ${it.get(languageCode)}" } ?: ""
+                                val spoken = "${activeCard.title.get(languageCode)}. ${activeCard.body.get(languageCode)}$extra"
+                                val ok = ttsController.speak(spoken, languageCode)
+                                showTtsError = !ok
+                            }
+                        },
+                        testTag = "lesson_tts_button",
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.lesson_auto_read),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Switch(
+                            checked = autoReadEnabled,
+                            onCheckedChange = onAutoReadChange,
+                            modifier = Modifier.testTag("lesson_auto_read_switch"),
+                        )
+                    }
+                    if (showTtsError || !ttsAvailable) {
+                        Text(
+                            text = stringResource(R.string.lesson_tts_unavailable),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 HorizontalPager(
                     state = pagerState,
@@ -206,32 +266,6 @@ fun LessonScreen(
 
                             card.emergencyNote?.let { note ->
                                 Emergency911Banner(note = note.get(languageCode))
-                            }
-
-                            SecondaryOutlinedButton(
-                                text = stringResource(
-                                    if (isSpeaking) R.string.lesson_stop else R.string.lesson_listen,
-                                ),
-                                icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                                onClick = {
-                                    if (isSpeaking) {
-                                        ttsController.stop()
-                                    } else {
-                                        val extra = card.emergencyNote?.let { ". ${it.get(languageCode)}" } ?: ""
-                                        val spoken = "${card.title.get(languageCode)}. ${card.body.get(languageCode)}$extra"
-                                        val ok = ttsController.speak(spoken, languageCode)
-                                        showTtsError = !ok
-                                    }
-                                },
-                                testTag = "lesson_tts_button",
-                            )
-
-                            if (showTtsError || !ttsAvailable) {
-                                Text(
-                                    text = stringResource(R.string.lesson_tts_unavailable),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
                             }
                         }
                     }

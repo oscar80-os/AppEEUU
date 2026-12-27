@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TrainingSessionEntity::class,
         SessionParticipantEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class ObraSeguraDatabase : RoomDatabase() {
@@ -173,6 +173,27 @@ abstract class ObraSeguraDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Lossless migration v2 -> v3: adds participantLanguage to session_participants
+         * and backfills existing rows from their parent training_sessions.talkLanguage.
+         */
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `session_participants` ADD COLUMN `participantLanguage` TEXT NOT NULL DEFAULT 'es'",
+                )
+                db.execSQL(
+                    """
+                    UPDATE `session_participants`
+                    SET `participantLanguage` = COALESCE(
+                        (SELECT `talkLanguage` FROM `training_sessions` WHERE `training_sessions`.`id` = `session_participants`.`sessionId`),
+                        'es'
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: ObraSeguraDatabase? = null
 
@@ -183,7 +204,7 @@ abstract class ObraSeguraDatabase : RoomDatabase() {
                     ObraSeguraDatabase::class.java,
                     DATABASE_NAME,
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

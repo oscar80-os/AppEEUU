@@ -32,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.FileOutputStream
+import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -99,9 +100,9 @@ class MigrationAndExportRobolectricTest {
         rawDb.version = 1
         rawDb.close()
 
-        // 2. Open with Room v2 — Room automatically runs MIGRATION_1_2 and validates schema
+        // 2. Open with Room v3 — Room automatically runs MIGRATION_1_2 + MIGRATION_2_3 and validates schema
         val roomDb = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
-            .addMigrations(ObraSeguraDatabase.MIGRATION_1_2)
+            .addMigrations(ObraSeguraDatabase.MIGRATION_1_2, ObraSeguraDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         try {
@@ -126,6 +127,223 @@ class MigrationAndExportRobolectricTest {
         } finally {
             roomDb.close()
             context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun migration2To3_backfillsParticipantLanguageFromSessionTalkLanguage() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "test_mig_v2_v3.db"
+        context.deleteDatabase(dbName)
+
+        val dbFile = context.getDatabasePath(dbName)
+        dbFile.parentFile?.mkdirs()
+        val rawDb = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        rawDb.execSQL(
+            """
+            CREATE TABLE `workers` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `fullName` TEXT NOT NULL,
+                `trade` TEXT NOT NULL,
+                `isArchived` INTEGER NOT NULL,
+                `createdAtMillis` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        rawDb.execSQL(
+            """
+            CREATE TABLE `training_sessions` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `sessionUuid` TEXT NOT NULL,
+                `courseId` TEXT NOT NULL,
+                `courseTitleEs` TEXT NOT NULL,
+                `courseTitleEn` TEXT NOT NULL,
+                `courseVersion` TEXT NOT NULL,
+                `courseWasDraft` INTEGER NOT NULL,
+                `companyName` TEXT NOT NULL,
+                `supervisorName` TEXT NOT NULL,
+                `jobSite` TEXT NOT NULL,
+                `talkLanguage` TEXT NOT NULL,
+                `isLegacyGroup` INTEGER NOT NULL,
+                `createdAtMillis` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        rawDb.execSQL(
+            """
+            CREATE TABLE `session_participants` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `sessionId` INTEGER NOT NULL,
+                `workerId` INTEGER NOT NULL,
+                `workerName` TEXT NOT NULL,
+                `workerTrade` TEXT NOT NULL,
+                `correctAnswers` INTEGER NOT NULL,
+                `totalQuestions` INTEGER NOT NULL,
+                `scorePercent` INTEGER NOT NULL,
+                `status` TEXT NOT NULL,
+                `signaturePath` TEXT NOT NULL,
+                `signedAtMillis` INTEGER NOT NULL,
+                `isLegacyGroup` INTEGER NOT NULL,
+                FOREIGN KEY(`sessionId`) REFERENCES `training_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        rawDb.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_training_sessions_sessionUuid` ON `training_sessions` (`sessionUuid`)",
+        )
+        rawDb.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_session_participants_sessionId` ON `session_participants` (`sessionId`)",
+        )
+        rawDb.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_session_participants_workerId` ON `session_participants` (`workerId`)",
+        )
+        rawDb.execSQL(
+            """
+            CREATE TABLE `training_records` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `courseId` TEXT NOT NULL,
+                `courseTitleEs` TEXT NOT NULL,
+                `courseTitleEn` TEXT NOT NULL,
+                `companyName` TEXT NOT NULL,
+                `workerIdsCsv` TEXT NOT NULL,
+                `workerNamesCsv` TEXT NOT NULL,
+                `correctAnswers` INTEGER NOT NULL,
+                `totalQuestions` INTEGER NOT NULL,
+                `scorePercent` INTEGER NOT NULL,
+                `passed` INTEGER NOT NULL,
+                `signaturePath` TEXT NOT NULL,
+                `completedAtMillis` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        rawDb.execSQL("INSERT INTO workers VALUES (1, 'Sofía Díaz', 'Limpieza', 0, 1700000000000)")
+        rawDb.execSQL("INSERT INTO workers VALUES (2, 'John Miller', 'Construcción', 0, 1700000000000)")
+        rawDb.execSQL(
+            "INSERT INTO training_sessions VALUES (1, 's-es', 'falls', 'Caídas', 'Falls', '', 1, 'Co', 'Sup', '', 'es', 0, 1700000000000)",
+        )
+        rawDb.execSQL(
+            "INSERT INTO training_sessions VALUES (2, 's-en', 'heat', 'Calor', 'Heat', '', 1, 'Co', 'Sup', '', 'en', 0, 1700000100000)",
+        )
+        rawDb.execSQL(
+            "INSERT INTO session_participants VALUES (1, 1, 1, 'Sofía Díaz', 'Limpieza', 5, 5, 100, 'PASSED', '', 1700000005000, 0)",
+        )
+        rawDb.execSQL(
+            "INSERT INTO session_participants VALUES (2, 2, 2, 'John Miller', 'Construcción', 4, 5, 80, 'PASSED', '', 1700000105000, 0)",
+        )
+        rawDb.version = 2
+        rawDb.close()
+
+        val roomDb = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+            .addMigrations(ObraSeguraDatabase.MIGRATION_2_3)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val sessions = roomDb.trainingSessionDao().observeAllWithParticipants().first()
+            assertEquals(2, sessions.size)
+            val enSession = sessions.first { it.session.sessionUuid == "s-en" }
+            val esSession = sessions.first { it.session.sessionUuid == "s-es" }
+            assertEquals("en", enSession.participants[0].participantLanguage)
+            assertEquals("es", esSession.participants[0].participantLanguage)
+        } finally {
+            roomDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun quizOptions_correctIsLongestInAtMost10Of25QuestionsPerLanguageAndNeutralSpanish() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val rawJson = context.assets.open("courses.json").bufferedReader().use { it.readText() }
+        assertFalse("Must use 'patas del enchufe' instead of 'clavijas'", rawJson.contains("clavijas", ignoreCase = true))
+        assertFalse("Must use 'extensión múltiple' instead of 'regleta'", rawJson.contains("regleta", ignoreCase = true))
+
+        val courses = CourseRepository(context).loadCourses(forceReload = true).getOrThrow()
+        val allQuestions = courses.flatMap { it.questions }
+        assertEquals(25, allQuestions.size)
+
+        var esLongestCount = 0
+        var enLongestCount = 0
+        allQuestions.forEach { q ->
+            val esCorrectLen = q.options.es[q.correctIndex].length
+            val esMaxLen = q.options.es.maxOf { it.length }
+            if (esCorrectLen == esMaxLen) esLongestCount++
+
+            val enCorrectLen = q.options.en[q.correctIndex].length
+            val enMaxLen = q.options.en.maxOf { it.length }
+            if (enCorrectLen == enMaxLen) enLongestCount++
+        }
+        assertTrue("ES correct option is longest in $esLongestCount/25 (max allowed: 10)", esLongestCount <= 10)
+        assertTrue("EN correct option is longest in $enLongestCount/25 (max allowed: 10)", enLongestCount <= 10)
+    }
+
+    @Test
+    fun timeFormatting_uses12HourClockAndPhoneTimezone() {
+        val originalTz = TimeZone.getDefault()
+        try {
+            // 2026-06-15 18:30:00 UTC -> 14:30 (2:30 PM) in America/New_York, 11:30 (11:30 AM) in America/Los_Angeles
+            val sampleUtcMillis = 1781548200000L
+            TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+            val nyEn = LocaleHelper.formatDateTime(sampleUtcMillis, "en")
+            val nyEs = LocaleHelper.formatDateTime(sampleUtcMillis, "es")
+            val nyTable = LocaleHelper.formatTime12hWithDate(sampleUtcMillis, "en")
+            assertTrue("Expected 2:30 in NY EN, got: $nyEn", nyEn.contains("2:30"))
+            assertTrue("Expected PM in NY EN, got: $nyEn", nyEn.contains("PM", ignoreCase = true))
+            assertTrue("Expected 2:30 in NY ES, got: $nyEs", nyEs.contains("2:30"))
+            assertTrue("Expected 2:30 PM in table, got: $nyTable", nyTable.contains("2:30") && nyTable.contains("PM", ignoreCase = true))
+
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"))
+            val laEn = LocaleHelper.formatDateTime(sampleUtcMillis, "en")
+            assertTrue("Expected 11:30 in LA EN, got: $laEn", laEn.contains("11:30"))
+            assertTrue("Expected AM in LA EN, got: $laEn", laEn.contains("AM", ignoreCase = true))
+        } finally {
+            TimeZone.setDefault(originalTz)
+        }
+    }
+
+    @Test
+    fun mixedLanguages_englishSupervisorTwoSpanishOneEnglishWorkers_englishExport() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, ObraSeguraDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = ObraSeguraRepository(
+                context = context,
+                workerDao = db.workerDao(),
+                sessionDao = db.trainingSessionDao(),
+                preferences = PreferencesRepository(context),
+                courseRepository = CourseRepository(context),
+            )
+            val w1 = repo.addWorker("Juan Pérez", "Albañil")
+            val w2 = repo.addWorker("Rosa Gómez", "Limpieza")
+            val w3 = repo.addWorker("Mike Davis", "Carpentry")
+            val course = repo.loadCourses(true).getOrThrow().first()
+            val saved = repo.saveTrainingSession(
+                sessionUuid = "mixed-lang-1",
+                course = course,
+                companyName = "Apex Builders",
+                supervisorName = "Sarah Lee",
+                jobSite = "Site 4",
+                talkLanguage = "en",
+                participants = listOf(
+                    ParticipantDraftInput(w1, "Juan Pérez", "Albañil", 5, 5, 100, ParticipantStatus.PASSED, "", 1700000001000L, "es"),
+                    ParticipantDraftInput(w2, "Rosa Gómez", "Limpieza", 4, 5, 80, ParticipantStatus.PASSED, "", 1700000002000L, "es"),
+                    ParticipantDraftInput(w3, "Mike Davis", "Carpentry", 3, 5, 60, ParticipantStatus.FAILED, "", 1700000003000L, "en"),
+                ),
+            )
+            val englishCtx = LocaleHelper.createLocalizedContext(context, "en")
+            val pages = ExportHelper.paginateParticipants(englishCtx, saved.participants, saved.session.courseWasDraft)
+            assertEquals(1, pages.size)
+            assertEquals(3, pages[0].size)
+
+            val csv = ExportHelper.generateCsv(englishCtx, listOf(saved), "en").getOrThrow()
+            val lines = csv.readText(Charsets.UTF_8).removePrefix("\uFEFF").trimEnd().lines()
+            assertEquals(4, lines.size)
+            assertTrue("Worker 1 language must be es: ${lines[1]}", lines[1].contains("\"es\""))
+            assertTrue("Worker 2 language must be es: ${lines[2]}", lines[2].contains("\"es\""))
+            assertTrue("Worker 3 language must be en: ${lines[3]}", lines[3].contains("\"en\""))
+        } finally {
+            db.close()
         }
     }
 

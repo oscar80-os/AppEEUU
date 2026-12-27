@@ -125,17 +125,27 @@
     <string name="lesson_card_progress">Card %1$d of %2$d</string>
     <string name="lesson_listen">Listen</string>
     <string name="lesson_stop">Stop voice</string>
-    <string name="lesson_tts_unavailable">Read-aloud is not available on this phone.</string>
+    <string name="lesson_auto_read">Auto-read</string>
+    <string name="lesson_tts_unavailable">Voice data for this language is missing on this phone. To install it, open Android Settings → System → Languages → Text-to-speech output → Install voice data.</string>
     <string name="lesson_prev_card">Previous</string>
     <string name="lesson_next_card">Next</string>
     <string name="lesson_go_select_workers">Select attendees</string>
     <string name="lesson_image_cd">Educational illustration: %1$s</string>
+    <string name="talk_lang_dialog_title">Choose talk language</string>
+    <string name="talk_lang_dialog_body">The lesson, audio, quiz, and signature will use this language. Crew, Records, and Settings keep your current language.</string>
+    <string name="lang_short_es">Español</string>
+    <string name="lang_short_en">English</string>
+    <string name="pdf_lang_dialog_title">PDF language</string>
+    <string name="pdf_lang_dialog_body">Choose the language for this PDF document. Each worker\'s talk language will be listed in the table.</string>
 
     <!-- Session Setup -->
     <string name="session_setup_title">Select attendees</string>
     <string name="session_jobsite_label">Job site (optional, no GPS)</string>
     <string name="session_jobsite_hint">e.g. North Site, 5th St</string>
     <string name="session_select_hint">Select who attended the talk. Each worker completes their own quiz and signature.</string>
+    <string name="session_select_all">Select all</string>
+    <string name="session_clear_all">Clear all</string>
+    <string name="session_selected_of_total">%1$d of %2$d selected</string>
     <string name="session_start_individual">Start individual turns (%1$d)</string>
     <string name="session_error_no_worker">Select at least one worker.</string>
 
@@ -143,6 +153,7 @@
     <string name="handoff_badge">Turn %1$d of %2$d</string>
     <string name="handoff_title">Hand the phone to %1$s</string>
     <string name="handoff_subtitle">Trade: %1$s</string>
+    <string name="handoff_language_label">Language for %1$s</string>
     <string name="handoff_start_quiz">Take quiz and sign</string>
     <string name="handoff_skip_to_sign">Attended only (sign without quiz)</string>
 
@@ -263,18 +274,28 @@
     <string name="settings_pin_updated">PIN updated.</string>
     <string name="settings_pin_wrong_current">Incorrect current PIN.</string>
     <string name="settings_backup_section">Encrypted backup</string>
-    <string name="settings_backup_desc">Save or restore the database and signatures in an AES-GCM encrypted file. Without the password, the backup cannot be recovered.</string>
+    <string name="settings_backup_desc">Save or restore the database, signatures, and general settings (company, supervisor, language, text size, and reminder) in an AES-GCM encrypted file. The PIN and recovery code are never included. Without the password, the backup cannot be recovered.</string>
     <string name="settings_backup_last">Last backup: %1$s</string>
     <string name="settings_backup_create">Create backup</string>
     <string name="settings_backup_restore">Restore backup</string>
-    <string name="settings_backup_password_label">Encryption password (min. 6 chars)</string>
-    <string name="settings_backup_password_error">Use at least 6 characters.</string>
+    <string name="settings_backup_password_label">Encryption password (at least 8 characters)</string>
+    <string name="settings_backup_restore_password_label">Backup password</string>
+    <string name="settings_backup_password_confirm_label">Confirm password</string>
+    <string name="settings_backup_password_error">Use at least 8 characters.</string>
+    <string name="settings_backup_restore_password_error">Enter the backup password (at least 6 characters).</string>
+    <string name="settings_backup_password_mismatch">Passwords do not match.</string>
+    <string name="settings_backup_show_password">Show password</string>
+    <string name="settings_backup_hide_password">Hide password</string>
     <string name="settings_backup_created">Backup saved and verified (%1$d workers, %2$d sessions, %3$d signatures).</string>
     <string name="settings_backup_create_failed">Backup verification failed. The incomplete file was removed.</string>
     <string name="settings_backup_restored">Backup restored successfully.</string>
     <string name="settings_backup_invalid">Could not open backup. Check the password or file.</string>
+    <string name="settings_backup_too_large">The backup file exceeds the allowed size or file count limit.</string>
+    <string name="settings_backup_restore_recovered">Restore failed, and your original data was recovered and verified.</string>
+    <string name="settings_backup_restore_unverified">Restore failed, and the internal rollback copy was kept for recovery on restart.</string>
     <string name="settings_backup_restore_confirm_title">Restore this backup?</string>
     <string name="settings_backup_restore_confirm_body">The file is valid and contains %1$d workers, %2$d sessions, and %3$d signatures. Restoring will replace current data.</string>
+    <string name="settings_backup_restore_draft_warning">Warning: there is an unfinished talk. Restoring will discard that pending talk.</string>
     <string name="settings_backup_restore_confirm_button">Yes, restore</string>
     <string name="settings_backup_never">Not yet</string>
     <string name="settings_backup_working">Processing encrypted backup…</string>
@@ -285,11 +306,13 @@
     <string name="settings_delete_confirm_button">Yes, erase all</string>
     <string name="settings_about_section">About &amp; support</string>
     <string name="settings_version_label">Version: %1$s</string>
-    <string name="settings_support_email">[TU CORREO]</string>
+    <string name="settings_developer_label">Developer: Oscar Javier Galindo Guerrero</string>
+    <string name="settings_support_email">funcionmain@gmail.com</string>
+    <string name="settings_support_email_subject">Obra Segura Support</string>
     <string name="settings_support_label">Support email: %1$s</string>
-    <string name="settings_privacy_url">[TU ENLACE]</string>
+    <string name="settings_support_copied">Email copied: %1$s</string>
+    <string name="settings_privacy_url">https://oscar80-os.github.io/obra-segura/</string>
     <string name="settings_privacy_link_button">Open privacy policy</string>
-    <string name="settings_privacy_link_placeholder">Replace with your real privacy policy URL before publishing.</string>
 
     <!-- PIN Gate -->
     <string name="pin_gate_title">Supervisor area</string>

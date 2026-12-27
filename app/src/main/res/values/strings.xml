@@ -125,17 +125,27 @@
     <string name="lesson_card_progress">Tarjeta %1$d de %2$d</string>
     <string name="lesson_listen">Escuchar</string>
     <string name="lesson_stop">Detener voz</string>
-    <string name="lesson_tts_unavailable">La lectura en voz alta no está disponible en este teléfono.</string>
+    <string name="lesson_auto_read">Leer automáticamente</string>
+    <string name="lesson_tts_unavailable">No se encontró la voz de este idioma en el teléfono. Para instalarla, abra Ajustes de Android → Sistema → Idiomas → Salida de texto a voz → Instalar datos de voz.</string>
     <string name="lesson_prev_card">Anterior</string>
     <string name="lesson_next_card">Siguiente</string>
     <string name="lesson_go_select_workers">Elegir asistentes</string>
     <string name="lesson_image_cd">Ilustración educativa: %1$s</string>
+    <string name="talk_lang_dialog_title">Elegir idioma de la charla</string>
+    <string name="talk_lang_dialog_body">La lección, el audio, la evaluación y la firma usarán este idioma. Equipo, Registros y Ajustes conservan su idioma actual.</string>
+    <string name="lang_short_es">Español</string>
+    <string name="lang_short_en">English</string>
+    <string name="pdf_lang_dialog_title">Idioma del PDF</string>
+    <string name="pdf_lang_dialog_body">Elija en qué idioma desea generar este documento. Se indicará el idioma en que cada trabajador tomó la charla.</string>
 
     <!-- Session Setup (Select Workers) -->
     <string name="session_setup_title">Elegir asistentes</string>
     <string name="session_jobsite_label">Lugar de la obra (opcional, sin GPS)</string>
     <string name="session_jobsite_hint">Ej. Obra Norte, calle 5</string>
     <string name="session_select_hint">Marque quiénes tomaron la charla. Cada trabajador tendrá su propia evaluación y firma.</string>
+    <string name="session_select_all">Marcar todos</string>
+    <string name="session_clear_all">Quitar todos</string>
+    <string name="session_selected_of_total">%1$d de %2$d seleccionados</string>
     <string name="session_start_individual">Iniciar turnos individuales (%1$d)</string>
     <string name="session_error_no_worker">Seleccione al menos un trabajador.</string>
 
@@ -143,6 +153,7 @@
     <string name="handoff_badge">Turno %1$d de %2$d</string>
     <string name="handoff_title">Pase el teléfono a %1$s</string>
     <string name="handoff_subtitle">Oficio: %1$s</string>
+    <string name="handoff_language_label">Idioma para %1$s</string>
     <string name="handoff_start_quiz">Responder evaluación y firmar</string>
     <string name="handoff_skip_to_sign">Solo asistió (firmar sin evaluación)</string>
 
@@ -263,18 +274,28 @@
     <string name="settings_pin_updated">PIN actualizado.</string>
     <string name="settings_pin_wrong_current">PIN actual incorrecto.</string>
     <string name="settings_backup_section">Respaldo cifrado</string>
-    <string name="settings_backup_desc">Guarde o restaure la base de datos y las firmas en un archivo cifrado (AES-GCM). Si olvida la contraseña, no es posible recuperar el respaldo.</string>
+    <string name="settings_backup_desc">Guarde o restaure la base de datos, las firmas y los ajustes generales (empresa, supervisor, idioma, tamaño de letra y recordatorio) en un archivo cifrado (AES-GCM). El PIN y el código de recuperación nunca se incluyen. Si olvida la contraseña, no es posible recuperar el respaldo.</string>
     <string name="settings_backup_last">Último respaldo: %1$s</string>
     <string name="settings_backup_create">Crear respaldo</string>
     <string name="settings_backup_restore">Restaurar respaldo</string>
-    <string name="settings_backup_password_label">Contraseña de cifrado (mín. 6 caracteres)</string>
-    <string name="settings_backup_password_error">Use al menos 6 caracteres.</string>
+    <string name="settings_backup_password_label">Contraseña de cifrado (mínimo 8 caracteres)</string>
+    <string name="settings_backup_restore_password_label">Contraseña del respaldo</string>
+    <string name="settings_backup_password_confirm_label">Repita la contraseña</string>
+    <string name="settings_backup_password_error">Use al menos 8 caracteres.</string>
+    <string name="settings_backup_restore_password_error">Ingrese la contraseña del respaldo (mínimo 6 caracteres).</string>
+    <string name="settings_backup_password_mismatch">Las contraseñas no coinciden.</string>
+    <string name="settings_backup_show_password">Mostrar contraseña</string>
+    <string name="settings_backup_hide_password">Ocultar contraseña</string>
     <string name="settings_backup_created">Respaldo guardado y verificado (%1$d trabajadores, %2$d sesiones, %3$d firmas).</string>
     <string name="settings_backup_create_failed">No se pudo verificar el respaldo. Se eliminó el archivo incompleto.</string>
     <string name="settings_backup_restored">Respaldo restaurado correctamente.</string>
     <string name="settings_backup_invalid">No se pudo abrir el respaldo. Verifique la contraseña o el archivo.</string>
+    <string name="settings_backup_too_large">El archivo de respaldo supera el límite permitido de tamaño o cantidad de archivos.</string>
+    <string name="settings_backup_restore_recovered">La restauración falló, pero se recuperaron y verificaron sus datos originales.</string>
+    <string name="settings_backup_restore_unverified">La restauración falló y se conservó la copia de seguridad interna para recuperación al reiniciar.</string>
     <string name="settings_backup_restore_confirm_title">¿Restaurar este respaldo?</string>
     <string name="settings_backup_restore_confirm_body">El archivo es válido y contiene %1$d trabajadores, %2$d sesiones y %3$d firmas. Al restaurar se reemplazarán los datos actuales.</string>
+    <string name="settings_backup_restore_draft_warning">Atención: hay una charla sin terminar. Al restaurar se descartará esa charla pendiente.</string>
     <string name="settings_backup_restore_confirm_button">Sí, restaurar</string>
     <string name="settings_backup_never">Todavía no</string>
     <string name="settings_backup_working">Procesando respaldo cifrado…</string>
@@ -285,11 +306,13 @@
     <string name="settings_delete_confirm_button">Sí, borrar todo</string>
     <string name="settings_about_section">Acerca de y soporte</string>
     <string name="settings_version_label">Versión: %1$s</string>
-    <string name="settings_support_email">[TU CORREO]</string>
+    <string name="settings_developer_label">Desarrollador: Oscar Javier Galindo Guerrero</string>
+    <string name="settings_support_email">funcionmain@gmail.com</string>
+    <string name="settings_support_email_subject">Soporte Obra Segura</string>
     <string name="settings_support_label">Correo de soporte: %1$s</string>
-    <string name="settings_privacy_url">[TU ENLACE]</string>
+    <string name="settings_support_copied">Correo copiado: %1$s</string>
+    <string name="settings_privacy_url">https://oscar80-os.github.io/obra-segura/</string>
     <string name="settings_privacy_link_button">Abrir política de privacidad</string>
-    <string name="settings_privacy_link_placeholder">Configure el enlace real de política de privacidad antes de publicar.</string>
 
     <!-- PIN Gate -->
     <string name="pin_gate_title">Área del supervisor</string>

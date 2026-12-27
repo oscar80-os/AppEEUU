@@ -100,14 +100,14 @@
           },
           "options": {
             "es": [
-              "Revisar el área para detectar huecos, cables y bordes sin protección",
-              "Empezar rápido para ahorrar tiempo",
-              "Quitar las barandas para moverse con más libertad"
+              "Revisar el área para detectar huecos, cables o bordes",
+              "Empezar de inmediato y revisar los riesgos al avanzar la tarea",
+              "Quitar las barandas cercanas para caminar y cargar con comodidad"
             ],
             "en": [
-              "Inspect the area for openings, cords, and unguarded edges",
-              "Start quickly to save time",
-              "Remove guardrails so you can move more freely"
+              "Inspect the area for floor gaps, cords, and open edges",
+              "Start working right away and look for hazards as you go",
+              "Move guardrails out of the way to carry materials more easily"
             ]
           },
           "correctIndex": 0,
@@ -123,14 +123,14 @@
           },
           "options": {
             "es": [
-              "Atarlo con cinta para terminar el turno",
-              "No usarlo, apartarlo y avisar al supervisor para cambiarlo",
-              "Usarlo solo si va a estar pocos minutos"
+              "Atarlo firme con cinta resistente para poder terminar el turno de hoy",
+              "Apartarlo sin usarlo y avisar al supervisor para cambiarlo",
+              "Usarlo con cuidado solo mientras trabaja pocos minutos en la plataforma"
             ],
             "en": [
-              "Wrap it with tape to finish the shift",
-              "Do not use it, set it aside, and tell your supervisor",
-              "Use it only if you will be up for a few minutes"
+              "Wrap the damaged area tightly with heavy tape to finish today's shift",
+              "Set it aside unused and ask your supervisor for a replacement",
+              "Keep using it carefully if you only stay up for a few minutes"
             ]
           },
           "correctIndex": 1,
@@ -146,14 +146,14 @@
           },
           "options": {
             "es": [
-              "A cualquier tubo o cable que esté cerca",
-              "A un punto de anclaje resistente aprobado por el encargado",
-              "Al cinturón de herramientas"
+              "A cualquier tubo firme o cable cercano que quede a buena altura",
+              "A un punto de anclaje aprobado por el encargado del sitio",
+              "Al gancho trasero de su cinturón de herramientas para moverse libre"
             ],
             "en": [
-              "To any nearby pipe or cable",
-              "To a sturdy anchor point approved by the supervisor",
-              "To your tool belt"
+              "To any nearby pipe or cable that feels solid and high enough",
+              "To an approved anchor point designated by the site supervisor",
+              "To the rear loop on your tool belt so you move freely"
             ]
           },
           "correctIndex": 1,
@@ -169,14 +169,14 @@
           },
           "options": {
             "es": [
-              "Dejando las herramientas en el paso para encontrarlas rápido",
-              "Corriendo para cruzar rápido las zonas mojadas",
-              "Manteniendo pasillos despejados y limpiando derrames al momento"
+              "Dejando las herramientas en el paso para agarrarlas rápido al volver",
+              "Caminando más rápido por zonas mojadas para no quedarse sobre el agua",
+              "Manteniendo pasillos despejados y limpiando derrames enseguida"
             ],
             "en": [
-              "Leaving tools in walkways so they are easy to grab",
-              "Running quickly across wet areas",
-              "Keeping walkways clear and cleaning spills right away"
+              "Leaving tools right in the walkway so they are quick to grab",
+              "Walking briskly over wet floors to spend less time near water",
+              "Keeping walkways clear and wiping up spills right away"
             ]
           },
           "correctIndex": 2,
@@ -193,13 +193,13 @@
           "options": {
             "es": [
               "Detener la tarea, bajar con cuidado y avisar al supervisor",
-              "Apurarse para terminar antes de que empeore",
-              "Quitarse el arnés para moverse más rápido"
+              "Apurarse a terminar la parte difícil antes de que el clima empeore",
+              "Aflojar o quitarse el arnés para moverse y bajar mucho más rápido"
             ],
             "en": [
-              "Stop the task, climb down safely, and notify the supervisor",
-              "Rush to finish before it gets worse",
-              "Remove the harness so you can move faster"
+              "Stop working, climb down safely, and let the supervisor know",
+              "Rush to finish the hard part before the weather gets much worse",
+              "Take off your harness briefly so you can move around much faster"
             ]
           },
           "correctIndex": 0,
@@ -248,7 +248,7 @@
             "en": "2. Set on firm, level ground"
           },
           "body": {
-            "es": "Coloque la escalera sobre una superficie pareja y estable. Nunca la apoye sobre cubetas, ladrillos, cajas ni lodo blando.",
+            "es": "Coloque la escalera sobre una superficie pareja y estable. Nunca la apoye sobre baldes o cubetas, ladrillos, cajas ni lodo blando.",
             "en": "Place the ladder on a flat, stable surface. Never prop it on buckets, bricks, boxes, or soft mud."
           },
           "imageKey": "ill_ladder_2_level_ground"
@@ -310,14 +310,14 @@
           },
           "options": {
             "es": [
-              "Subir mirando hacia afuera para ver mejor",
-              "Tener siempre dos manos y un pie, o dos pies y una mano sobre la escalera",
-              "Apoyar la escalera en una caja"
+              "Subir mirando hacia afuera y sosteniendo el riel con una sola mano",
+              "Mantener dos manos y un pie, o dos pies y una mano firmes",
+              "Apoyar la escalera firme sobre una caja gruesa para ganar altura"
             ],
             "en": [
-              "Climbing while facing outward to see better",
-              "Keeping two hands and one foot, or two feet and one hand on the ladder",
-              "Resting the ladder on a box"
+              "Climbing while facing outward and holding one rail with a hand",
+              "Keeping two hands and one foot, or two feet and one hand steady",
+              "Bracing the ladder feet on a heavy crate to reach higher work"
             ]
           },
           "correctIndex": 1,
@@ -333,14 +333,14 @@
           },
           "options": {
             "es": [
-              "Sobre una superficie firme, nivelada y libre de aceite o agua",
-              "Encima de cubetas vacías para alcanzar más alto",
-              "Sobre tierra suelta sin asegurar"
+              "Sobre piso firme, plano y libre de aceite o agua",
+              "Encima de baldes o cubetas vacías puestas boca abajo para alcanzar",
+              "Sobre tierra suelta o lodo blando siempre que alguien la vigile"
             ],
             "en": [
-              "On a firm, level surface free of oil or water",
-              "On top of empty buckets to reach higher",
-              "On loose, unstable dirt"
+              "On firm, level ground clear of oil or water",
+              "On sturdy upside-down buckets to gain a couple of extra inches",
+              "On loose dirt or soft soil as long as someone watches it"
             ]
           },
           "correctIndex": 0,
@@ -356,14 +356,14 @@
           },
           "options": {
             "es": [
-              "Estirar el brazo todo lo posible",
+              "Estirar el brazo y el hombro lo más lejos posible para evitar bajar",
               "Bajar, mover la escalera al nuevo punto y volver a subir",
-              "Pararse en un solo pie en la orilla"
+              "Apoyar un pie en la orilla del peldaño e inclinarse hacia el rincón"
             ],
             "en": [
-              "Stretch your arm out as far as possible",
-              "Climb down, move the ladder to the spot, and climb back up",
-              "Stand on one foot at the edge"
+              "Stretch your arm and shoulder out far so you do not climb down",
+              "Climb down, shift the ladder closer, and climb back up",
+              "Shift onto one foot at the rail edge and lean toward the corner"
             ]
           },
           "correctIndex": 1,
@@ -379,14 +379,14 @@
           },
           "options": {
             "es": [
-              "Cargándolos todos en un brazo",
-              "Subir con las manos libres usando cinturón o pidiendo ayuda desde abajo",
-              "Lanzándolos hacia arriba"
+              "Cargándolos en un brazo mientras se agarra con la otra mano al subir",
+              "Subir con manos libres usando cinturón o ayuda desde abajo",
+              "Pidiendo que los lancen hacia arriba cuando usted ya esté en lo alto"
             ],
             "en": [
-              "Carrying them all in one arm",
-              "Climb hands-free using a tool belt or getting help from below",
-              "Tossing them upward"
+              "Holding them in one arm while gripping rungs with the other hand",
+              "Climbing hands-free using a tool belt or a hand from below",
+              "Having a coworker toss them gently up to you once you stop"
             ]
           },
           "correctIndex": 1,
@@ -402,14 +402,14 @@
           },
           "options": {
             "es": [
-              "Una escalera metálica que conduce electricidad",
-              "Una escalera seca y no conductora en buen estado",
-              "Ninguna revisión hace falta"
+              "Una escalera metálica que puede conducir corriente",
+              "Una escalera seca y no conductora revisada y en buen estado hoy",
+              "Cualquier escalera de fibra revisada lejos de los cables aéreos"
             ],
             "en": [
-              "A metal ladder that conducts electricity",
-              "A dry, non-conductive ladder in good condition",
-              "No inspection is needed"
+              "A metal ladder that can carry electric current",
+              "A dry, non-conductive ladder checked and in good shape today",
+              "Any clean fiberglass ladder placed clear of overhead wires"
             ]
           },
           "correctIndex": 0,
@@ -524,14 +524,14 @@
           },
           "options": {
             "es": [
-              "Solo cuando tenga mucha sed",
-              "Con frecuencia durante todo el día, antes de sentir sed",
-              "Solo al terminar la jornada"
+              "Esperar hasta sentir mucha sed para no hacer pausas frecuentes",
+              "Con frecuencia durante el turno, antes de sentir sed",
+              "Solo al terminar toda la jornada cuando ya esté bajo techo"
             ],
             "en": [
-              "Only when you feel very thirsty",
-              "Regularly throughout the day, before you feel thirsty",
-              "Only after the shift ends"
+              "Wait until you feel very thirsty so you skip extra water breaks",
+              "Regularly throughout your shift, even before thirst hits",
+              "Only after the entire shift is finished and you get indoors"
             ]
           },
           "correctIndex": 1,
@@ -547,14 +547,14 @@
           },
           "options": {
             "es": [
-              "Agua fresca",
+              "Agua fresca servida en vasos limpios durante pausas cortas",
               "Bebidas energéticas y refrescos muy azucarados",
-              "Agua servida en pausas regulares"
+              "Agua fría guardada en termo con sombra durante toda la obra"
             ],
             "en": [
-              "Cool water",
-              "Energy drinks and heavy sugary sodas",
-              "Water during scheduled breaks"
+              "Plain cool water poured in clean cups during short rests",
+              "Energy drinks and heavily sweetened sodas",
+              "Cold water kept inside a shaded cooler throughout the day"
             ]
           },
           "correctIndex": 1,
@@ -571,13 +571,13 @@
           "options": {
             "es": [
               "Mareo, náuseas, dolor de cabeza o confusión",
-              "Sentirse descansado y alerta",
-              "Tener el uniforme seco"
+              "Sentirse descansado, alerta y con respiración tranquila al sol",
+              "Tener el uniforme seco y buen ritmo durante toda la mañana"
             ],
             "en": [
               "Dizziness, nausea, headache, or confusion",
-              "Feeling rested and alert",
-              "Having a dry uniform"
+              "Feeling rested, alert, and breathing steadily in warm weather",
+              "Keeping a dry uniform and steady energy all morning long"
             ]
           },
           "correctIndex": 0,
@@ -593,14 +593,14 @@
           },
           "options": {
             "es": [
-              "Decirle que siga trabajando un poco más",
-              "Dejarlo solo en el camión cerrado",
-              "Llevarlo a la sombra, avisar, refrescarlo y llamar al 911 si está confundido o se desmaya"
+              "Decirle que aguante un poco más para terminar rápido su parte del área",
+              "Mandarlo a descansar solo dentro del camión cerrado con las ventanas altas",
+              "Llevarlo a sombra, refrescarlo y llamar al 911 si hay confusión"
             ],
             "en": [
-              "Tell them to keep working a bit longer",
-              "Leave them alone in a parked truck",
-              "Move them to shade, alert the supervisor, cool them, and call 911 if confused or fainting"
+              "Tell them to keep pushing a bit longer so the task finishes on time",
+              "Have them sit alone inside a closed work truck to catch their breath",
+              "Move them to shade, cool them, and call 911 for confusion"
             ]
           },
           "correctIndex": 2,
@@ -616,14 +616,14 @@
           },
           "options": {
             "es": [
-              "Los trabajadores nuevos o que regresan tras varios días sin trabajar al sol",
-              "Nadie, todos resisten igual desde el primer día",
-              "Solo quienes trabajan bajo techo"
+              "Quien es nuevo o regresa tras varios días sin calor",
+              "Nadie, porque todos aguantan igual desde el primer día de verano",
+              "Solo quienes trabajan bajo techo con ventiladores encendidos siempre"
             ],
             "en": [
-              "New workers or those returning after days away from outdoor heat",
-              "No one, everyone handles heat the same from day one",
-              "Only people working indoors"
+              "New workers or those returning after days away from heat",
+              "No one, because everyone handles high heat equally on day one",
+              "Only people working indoors with fans running all afternoon"
             ]
           },
           "correctIndex": 0,
@@ -661,7 +661,7 @@
             "en": "1. Check cords and plugs"
           },
           "body": {
-            "es": "Antes de enchufar una herramienta o extensión, mire que el cable no esté pelado, cortado o quemado y que las clavijas estén completas y firmes.",
+            "es": "Antes de enchufar una herramienta o extensión, mire que el cable no esté pelado, cortado o quemado y que las patas del enchufe estén completas y firmes.",
             "en": "Before plugging in a tool or extension cord, make sure the cord is not frayed, cut, or burned and the prongs are intact."
           },
           "imageKey": "ill_elec_1_cords"
@@ -687,8 +687,8 @@
             "en": "3. Do not overload outlets"
           },
           "body": {
-            "es": "Evite conectar demasiadas herramientas en una misma extensión o regleta. Si un cable se siente caliente o huele a quemado, desconéctelo con cuidado y avise.",
-            "en": "Avoid plugging too many tools into one cord or strip. If a cord feels hot or smells burnt, shut off power safely and report it."
+            "es": "Evite conectar demasiadas herramientas en una misma extensión o extensión múltiple. Si un cable se siente caliente o huele a quemado, desconéctelo con cuidado y avise.",
+            "en": "Avoid plugging too many tools into one cord or power strip. If a cord feels hot or smells burnt, shut off power safely and report it."
           },
           "imageKey": "ill_elec_3_overload"
         },
@@ -738,14 +738,14 @@
           },
           "options": {
             "es": [
-              "Cubrirla con cinta común y seguir usándola",
-              "No usarla, retirarla del servicio y avisar al supervisor",
-              "Usarla solo si está seco"
+              "Cubrir bien el corte con cinta común y seguir usándola todo el día",
+              "Retirarla de uso y avisar al supervisor para cambiarla",
+              "Usarla con cuidado solamente cuando el piso esté completamente seco"
             ],
             "en": [
-              "Wrap it with regular tape and keep using it",
-              "Do not use it, take it out of service, and tell the supervisor",
-              "Use it only when the ground is dry"
+              "Wrap the cut spot with regular tape and keep using it today",
+              "Take it out of service and tell your supervisor",
+              "Use it carefully only while the floor around you stays dry"
             ]
           },
           "correctIndex": 1,
@@ -761,14 +761,14 @@
           },
           "options": {
             "es": [
-              "Jalar el cable desde lejos",
-              "Sujetar firmemente el enchufe y retirarlo",
-              "Golpear el contacto con la mano mojada"
+              "Jalar el cable con fuerza desde donde usted esté trabajando ahora",
+              "Sujetar el enchufe con firmeza y retirarlo recto",
+              "Golpear la extensión con el pie para que se suelte rápido"
             ],
             "en": [
-              "Yank the cord from a distance",
-              "Grip the plug firmly and pull it out",
-              "Hit the outlet with a wet hand"
+              "Give the cord a firm yank from wherever you happen to stand",
+              "Hold the plug firmly and pull it straight out",
+              "Tap the outlet box lightly with your boot so it pops loose"
             ]
           },
           "correctIndex": 1,
@@ -784,14 +784,14 @@
           },
           "options": {
             "es": [
-              "Revisar si existen cables eléctricos aéreos o enterrados",
-              "No hace falta revisar nada en patios pequeños",
-              "Usar una escalera metálica cerca de los cables"
+              "Revisar si hay cables aéreos o líneas enterradas",
+              "Empezar enseguida si el patio trasero se ve pequeño y sin postes cerca",
+              "Apoyar una escalera metálica cerca del cable para alcanzar la rama alta"
             ],
             "en": [
-              "Check for overhead or underground power lines",
-              "Nothing needs checking in small yards",
-              "Use a metal ladder close to the wires"
+              "Check for overhead wires or buried power lines",
+              "Start digging right away if the yard looks small with no poles",
+              "Lean a metal ladder near the line to reach higher branches"
             ]
           },
           "correctIndex": 0,
@@ -807,14 +807,14 @@
           },
           "options": {
             "es": [
-              "Nunca, el agua aumenta el riesgo de descarga eléctrica",
-              "Cuando la herramienta es nueva",
-              "Cuando se trabaja rápido"
+              "Nunca, el agua aumenta mucho el riesgo de descarga",
+              "Cuando la herramienta eléctrica es nueva y parece estar bien sellada",
+              "Cuando necesita acabar una tarea muy rápida antes de que llueva más"
             ],
             "en": [
-              "Never, water raises the risk of electrical shock",
-              "Whenever the tool is brand new",
-              "When finishing the task quickly"
+              "Never, because water greatly raises shock risk",
+              "Whenever the tool is brand new and looks tightly sealed outside",
+              "When finishing a short cut fast before heavier rain rolls in"
             ]
           },
           "correctIndex": 0,
@@ -830,14 +830,14 @@
           },
           "options": {
             "es": [
-              "Moverlo con un palo seco",
-              "Acercarse para ver si tiene corriente",
-              "Mantenerse lejos, alejar a los demás y llamar al 911"
+              "Empujarlo despacio hacia un lado con una rama o palo seco largo",
+              "Acercarse unos pasos para ver si todavía suelta chispas o hace ruido",
+              "Alejarse, apartar a los demás y llamar al 911"
             ],
             "en": [
-              "Move it with a dry stick",
-              "Walk closer to see if it is live",
-              "Stay far away, keep others back, and call 911"
+              "Carefully nudge it off the path using a long dry stick",
+              "Walk a bit closer to check whether it sparks or hums loudly",
+              "Stay back, keep others away, and call 911"
             ]
           },
           "correctIndex": 2,
@@ -952,14 +952,14 @@
           },
           "options": {
             "es": [
-              "Olerlo directo del envase",
-              "Leer la etiqueta y seguir sus indicaciones y equipo de protección",
-              "Mezclarlo con otro limpiador para ver si funciona mejor"
+              "Destaparlo y olerlo cerca para adivinar qué tipo de limpiador contiene",
+              "Leer la etiqueta y seguir sus indicaciones de uso y protección",
+              "Mezclarlo con otro líquido conocido para probar si limpia más fuerte"
             ],
             "en": [
-              "Smell it straight from the bottle",
-              "Read the label and follow its instructions and protection guidance",
-              "Mix it with another cleaner to see if it works better"
+              "Open the cap and smell it closely to guess what cleaner it is",
+              "Read the label and follow its directions and safety gear",
+              "Mix a little with another cleaner to see how strongly it reacts"
             ]
           },
           "correctIndex": 1,
@@ -975,14 +975,14 @@
           },
           "options": {
             "es": [
-              "Porque puede producir vapores tóxicos muy peligrosos",
-              "Porque solo cuesta más dinero",
-              "Porque cambia de color el envase"
+              "Porque puede liberar vapores tóxicos muy peligrosos",
+              "Solo porque se gasta más producto y sale mucho más caro al mes",
+              "Porque suele cambiar el color del envase y mancha la etiqueta exterior"
             ],
             "en": [
               "Because it can release very dangerous toxic fumes",
-              "Only because it costs more money",
-              "Because it changes the bottle color"
+              "Only because combining bottles wastes supply and raises supply cost",
+              "Because it tends to fade the plastic bottle and wash off the label"
             ]
           },
           "correctIndex": 0,
@@ -998,14 +998,14 @@
           },
           "options": {
             "es": [
-              "En su envase original bien cerrado",
+              "En su envase original bien cerrado y con la etiqueta intacta hoy",
               "En botellas de agua, refresco o envases de comida",
-              "En un envase autorizado con etiqueta clara"
+              "En un envase autorizado que tenga su etiqueta clara y visible siempre"
             ],
             "en": [
-              "Its original tightly closed container",
-              "Water bottles, soda bottles, or food containers",
-              "An approved container with a clear label"
+              "In its original tightly closed container with its label intact",
+              "In water bottles, soda bottles, or food containers",
+              "In an approved replacement bottle clearly marked with a label"
             ]
           },
           "correctIndex": 1,
@@ -1021,14 +1021,14 @@
           },
           "options": {
             "es": [
-              "Cerrar todas las puertas y ventanas",
-              "Mantener buena ventilación y abrir puertas o ventanas",
-              "Usar el doble de producto"
+              "Cerrar puertas y ventanas para que el olor fuerte no salga al pasillo",
+              "Abrir puertas o ventanas para mantener buena ventilación",
+              "Usar el doble de producto y acabar la limpieza mucho más rápido hoy"
             ],
             "en": [
-              "Closing all doors and windows",
-              "Keeping good airflow by opening doors or windows",
-              "Using twice as much product"
+              "Closing doors and windows so strong odors stay inside the room",
+              "Opening doors or windows to keep good fresh airflow",
+              "Pouring twice as much cleaner to finish scrubbing much quicker"
             ]
           },
           "correctIndex": 1,
@@ -1044,14 +1044,14 @@
           },
           "options": {
             "es": [
-              "Seguir trabajando y lavarse al final del día",
-              "Lavar de inmediato con abundante agua y avisar al supervisor",
-              "Taparlo con un trapo sucio"
+              "Seguir trabajando y lavarse con calma al final de la jornada laboral",
+              "Lavar enseguida con abundante agua y avisar al supervisor",
+              "Limpiarlo con un trapo seco y tapar la zona hasta sentir alivio pronto"
             ],
             "en": [
-              "Keep working and wash at the end of the day",
-              "Rinse right away with plenty of water and tell the supervisor",
-              "Cover it with a dirty rag"
+              "Keep working and wash off calmly once the shift is finished",
+              "Rinse right away with plenty of water and alert supervisor",
+              "Wipe it dry with a cloth and cover the spot until it stops"
             ]
           },
           "correctIndex": 1,

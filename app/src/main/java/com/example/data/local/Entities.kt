@@ -94,6 +94,7 @@ data class SessionParticipantEntity(
     val signaturePath: String,
     val signedAtMillis: Long,
     val isLegacyGroup: Boolean = false,
+    val participantLanguage: String = "es",
 ) {
     val participantStatus: ParticipantStatus get() = ParticipantStatus.fromDb(status)
 }

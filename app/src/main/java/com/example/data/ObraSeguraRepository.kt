@@ -30,6 +30,7 @@ data class ParticipantDraftInput(
     val status: ParticipantStatus,
     val signaturePath: String,
     val signedAtMillis: Long,
+    val participantLanguage: String = "es",
 )
 
 class ObraSeguraRepository(
@@ -120,6 +121,7 @@ class ObraSeguraRepository(
                     signaturePath = p.signaturePath,
                     signedAtMillis = p.signedAtMillis,
                     isLegacyGroup = false,
+                    participantLanguage = p.participantLanguage.ifBlank { talkLanguage },
                 )
             }
         }
@@ -145,6 +147,14 @@ class ObraSeguraRepository(
     suspend fun setFontSize(option: FontSizeOption) = preferences.setFontSize(option)
 
     suspend fun setReminderDays(days: Int) = preferences.setReminderDays(days)
+
+    suspend fun setAutoReadEnabled(enabled: Boolean) = preferences.setAutoReadEnabled(enabled)
+
+    suspend fun setPendingCleanupBackupUri(uriString: String?) =
+        preferences.setPendingCleanupBackupUri(uriString)
+
+    suspend fun getPendingCleanupBackupUri(): String? =
+        preferences.getPendingCleanupBackupUri()
 
     suspend fun markBackupCompleted(timestampMillis: Long = System.currentTimeMillis()) =
         preferences.markBackupCompleted(timestampMillis)

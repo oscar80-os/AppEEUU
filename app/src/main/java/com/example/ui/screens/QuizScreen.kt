@@ -33,6 +33,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -73,10 +74,15 @@ fun QuizScreen(
     languageCode: String,
     onBack: () -> Unit,
     onProceedToSignature: (correctAnswers: Int, totalQuestions: Int) -> Unit,
+    autoReadEnabled: Boolean = false,
+    onAutoReadChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val ttsController = remember(context) { TtsController(context) }
     val isSpeaking by ttsController.isSpeaking.collectAsStateWithLifecycle()
+    val ttsAvailable by ttsController.isAvailable.collectAsStateWithLifecycle()
+    val ttsReady by ttsController.readyState.collectAsStateWithLifecycle()
+    var showTtsError by remember { mutableStateOf(false) }
 
     val questions = course.questions
     var attemptSeed by rememberSaveable { mutableIntStateOf(Random.nextInt()) }
@@ -101,8 +107,23 @@ fun QuizScreen(
         onDispose { ttsController.shutdown() }
     }
 
-    LaunchedEffect(questionIndex, showSummary, languageCode) {
+    LaunchedEffect(questionIndex, showSummary, languageCode, autoReadEnabled, ttsReady) {
         ttsController.stop()
+        showTtsError = false
+        if (autoReadEnabled && ttsReady && !showSummary && selectedOption < 0 && questions.isNotEmpty()) {
+            val question = questions[questionIndex]
+            val shuffled = shuffledList[questionIndex]
+            val options = if (languageCode == "en") shuffled.displayOptionsEn else shuffled.displayOptionsEs
+            val readText = buildString {
+                append(question.prompt.get(languageCode))
+                append(". ")
+                options.forEachIndexed { idx, opt ->
+                    append("${'A' + idx}: $opt. ")
+                }
+            }
+            val ok = ttsController.speak(readText, languageCode)
+            showTtsError = !ok
+        }
     }
 
     fun resetQuiz() {
@@ -150,17 +171,83 @@ fun QuizScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(innerPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // Always-visible Listen bar pinned above scrolling question & options
+            if (!showSummary && questions.isNotEmpty()) {
+                val activeQuestion = questions[questionIndex]
+                val activeShuffled = shuffledList[questionIndex]
+                val activeOptions = if (languageCode == "en") activeShuffled.displayOptionsEn else activeShuffled.displayOptionsEs
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 600.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PrimaryNavyButton(
+                        text = stringResource(
+                            if (isSpeaking) R.string.lesson_stop else R.string.quiz_listen_question,
+                        ),
+                        icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                        onClick = {
+                            if (isSpeaking) {
+                                ttsController.stop()
+                            } else {
+                                val readText = buildString {
+                                    append(activeQuestion.prompt.get(languageCode))
+                                    append(". ")
+                                    activeOptions.forEachIndexed { idx, opt ->
+                                        append("${'A' + idx}: $opt. ")
+                                    }
+                                }
+                                val ok = ttsController.speak(readText, languageCode)
+                                showTtsError = !ok
+                            }
+                        },
+                        testTag = "quiz_tts_question_button",
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.lesson_auto_read),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Switch(
+                            checked = autoReadEnabled,
+                            onCheckedChange = onAutoReadChange,
+                            modifier = Modifier.testTag("quiz_auto_read_switch"),
+                        )
+                    }
+                    if (showTtsError || !ttsAvailable) {
+                        Text(
+                            text = stringResource(R.string.lesson_tts_unavailable),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+
             Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .widthIn(max = 600.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 600.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
                 if (!showSummary && questions.isNotEmpty()) {
                     val question = questions[questionIndex]
                     val shuffled = shuffledList[questionIndex]
@@ -203,30 +290,6 @@ fun QuizScreen(
                             modifier = Modifier.padding(18.dp),
                         )
                     }
-
-                    // Listen to question + shuffled options
-                    SecondaryOutlinedButton(
-                        text = stringResource(
-                            if (isSpeaking) R.string.lesson_stop else R.string.quiz_listen_question,
-                        ),
-                        icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                        onClick = {
-                            if (isSpeaking) {
-                                ttsController.stop()
-                            } else {
-                                val readText = buildString {
-                                    append(question.prompt.get(languageCode))
-                                    append(". ")
-                                    options.forEachIndexed { idx, opt ->
-                                        val letter = ('A' + idx)
-                                        append("$letter: $opt. ")
-                                    }
-                                }
-                                ttsController.speak(readText, languageCode)
-                            }
-                        },
-                        testTag = "quiz_tts_question_button",
-                    )
 
                     options.forEachIndexed { idx, optionText ->
                         val isSelected = selectedOption == idx
@@ -337,7 +400,8 @@ fun QuizScreen(
                                     text = stringResource(R.string.quiz_listen_explanation),
                                     icon = Icons.AutoMirrored.Rounded.VolumeUp,
                                     onClick = {
-                                        ttsController.speak(question.explanation.get(languageCode), languageCode)
+                                        val ok = ttsController.speak(question.explanation.get(languageCode), languageCode)
+                                        showTtsError = !ok
                                     },
                                     testTag = "quiz_tts_explanation_button",
                                 )
@@ -424,6 +488,7 @@ fun QuizScreen(
                         onClick = { resetQuiz() },
                         testTag = "quiz_retake_button",
                     )
+                }
                 }
             }
         }

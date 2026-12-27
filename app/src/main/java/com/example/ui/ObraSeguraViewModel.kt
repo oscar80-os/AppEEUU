@@ -18,6 +18,7 @@ import com.example.data.model.FontSizeOption
 import com.example.data.model.ParticipantStatus
 import com.example.util.BackupHelper
 import com.example.util.BackupInspection
+import com.example.util.BackupLimitExceededException
 import com.example.util.TrainingLogic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +52,7 @@ data class ActiveParticipantEntry(
     val signaturePath: String = "",
     val signedAtMillis: Long = 0L,
     val finished: Boolean = false,
+    val participantLanguage: String = "es",
 )
 
 data class ActiveSessionDraft(
@@ -78,6 +80,9 @@ sealed interface BackupStatus {
     data object CreateFailed : BackupStatus
     data object Restored : BackupStatus
     data object InvalidOrFailed : BackupStatus
+    data object TooLarge : BackupStatus
+    data object RestoreRecovered : BackupStatus
+    data object RestoreUnverified : BackupStatus
 }
 
 data class BackupUiState(
@@ -145,17 +150,39 @@ class ObraSeguraViewModel(
     private val _backupUiState = MutableStateFlow(BackupUiState())
     val backupUiState: StateFlow<BackupUiState> = _backupUiState.asStateFlow()
 
+    private val _activeTalkLanguage = MutableStateFlow<String?>(null)
+    val activeTalkLanguage: StateFlow<String?> = _activeTalkLanguage.asStateFlow()
+
     // Max 2-minute grace window so opening SAF file picker does not unmount Settings / lock PIN area.
     private var backupPickerGraceUntilMillis: Long = 0L
 
     companion object {
         const val BACKUP_PICKER_GRACE_MS = 120_000L
+        private const val ROLLBACK_MARKER_FILE = "pending_restore_rollback.txt"
     }
 
     init {
         loadCourses()
         restoreDraftFromDisk()
+        cleanupStalePendingBackupUri()
     }
+
+    private fun cleanupStalePendingBackupUri() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val staleUri = repository.getPendingCleanupBackupUri()
+            if (!staleUri.isNullOrBlank()) {
+                BackupHelper.deleteUriSafely(getApplication(), Uri.parse(staleUri))
+                repository.setPendingCleanupBackupUri(null)
+            }
+        }
+    }
+
+    fun setActiveTalkLanguage(languageCode: String) {
+        _activeTalkLanguage.value = if (languageCode == "en") "en" else "es"
+    }
+
+    fun currentTalkLanguage(): String =
+        _activeTalkLanguage.value ?: if (settings.value.languageCode == "en") "en" else "es"
 
     fun loadCourses(forceReload: Boolean = false) {
         viewModelScope.launch {
@@ -175,23 +202,37 @@ class ObraSeguraViewModel(
         selectedWorkers: List<WorkerEntity>,
         talkLanguage: String,
     ) {
+        val normalizedLang = if (talkLanguage == "en") "en" else "es"
+        _activeTalkLanguage.value = normalizedLang
         val draft = ActiveSessionDraft(
             sessionUuid = UUID.randomUUID().toString(),
             courseId = courseId,
             jobSite = jobSite.trim(),
-            talkLanguage = talkLanguage,
+            talkLanguage = normalizedLang,
             currentWorkerIndex = 0,
             participants = selectedWorkers.map {
                 ActiveParticipantEntry(
                     workerId = it.id,
                     workerName = it.fullName,
                     workerTrade = it.trade,
+                    participantLanguage = normalizedLang,
                 )
             },
             savedSessionId = null,
         )
         _lastSavedSession.value = null
         updateDraft(draft)
+    }
+
+    fun setCurrentWorkerLanguage(languageCode: String) {
+        val draft = _sessionDraft.value ?: return
+        val idx = draft.currentWorkerIndex
+        val entry = draft.participants.getOrNull(idx) ?: return
+        val normalized = if (languageCode == "en") "en" else "es"
+        if (entry.participantLanguage == normalized) return
+        val updatedList = draft.participants.toMutableList()
+        updatedList[idx] = entry.copy(participantLanguage = normalized)
+        updateDraft(draft.copy(participants = updatedList))
     }
 
     fun recordCurrentWorkerQuiz(correctAnswers: Int, totalQuestions: Int) {
@@ -295,6 +336,7 @@ class ObraSeguraViewModel(
                         status = safeStatus,
                         signaturePath = p.signaturePath,
                         signedAtMillis = if (p.signedAtMillis > 0L) p.signedAtMillis else System.currentTimeMillis(),
+                        participantLanguage = p.participantLanguage.ifBlank { draft.talkLanguage },
                     )
                 }
                 repository.saveTrainingSession(
@@ -354,6 +396,7 @@ class ObraSeguraViewModel(
                                         put("signaturePath", p.signaturePath)
                                         put("signedAtMillis", p.signedAtMillis)
                                         put("finished", p.finished)
+                                        put("participantLanguage", p.participantLanguage)
                                     },
                                 )
                             }
@@ -371,6 +414,7 @@ class ObraSeguraViewModel(
                 if (!draftFile.exists()) return@runCatching
                 val root = JSONObject(draftFile.readText(Charsets.UTF_8))
                 val arr = root.getJSONArray("participants")
+                val fallbackTalkLang = root.optString("talkLanguage", "es").ifBlank { "es" }
                 val list = buildList {
                     for (i in 0 until arr.length()) {
                         val o = arr.getJSONObject(i)
@@ -387,6 +431,7 @@ class ObraSeguraViewModel(
                                 signaturePath = o.optString("signaturePath", ""),
                                 signedAtMillis = o.optLong("signedAtMillis", 0L),
                                 finished = o.optBoolean("finished", false),
+                                participantLanguage = o.optString("participantLanguage", fallbackTalkLang).ifBlank { fallbackTalkLang },
                             ),
                         )
                     }
@@ -398,7 +443,7 @@ class ObraSeguraViewModel(
                             sessionUuid = root.getString("sessionUuid"),
                             courseId = root.getString("courseId"),
                             jobSite = root.optString("jobSite", ""),
-                            talkLanguage = root.optString("talkLanguage", "es"),
+                            talkLanguage = fallbackTalkLang,
                             currentWorkerIndex = root.optInt("currentWorkerIndex", 0),
                             participants = list,
                             savedSessionId = null,
@@ -441,6 +486,10 @@ class ObraSeguraViewModel(
         viewModelScope.launch { repository.setReminderDays(days) }
     }
 
+    fun setAutoReadEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setAutoReadEnabled(enabled) }
+    }
+
     fun markBackupCompleted() {
         viewModelScope.launch { repository.markBackupCompleted() }
     }
@@ -453,6 +502,7 @@ class ObraSeguraViewModel(
         val grace = backupPickerGraceUntilMillis
         if (grace == 0L || System.currentTimeMillis() > grace) {
             backupPickerGraceUntilMillis = 0L
+            abandonPendingCreateUri()
             lockSupervisorArea()
         }
     }
@@ -461,6 +511,7 @@ class ObraSeguraViewModel(
         val grace = backupPickerGraceUntilMillis
         if (grace > 0L && System.currentTimeMillis() > grace) {
             backupPickerGraceUntilMillis = 0L
+            abandonPendingCreateUri()
             lockSupervisorArea()
         }
     }
@@ -470,10 +521,20 @@ class ObraSeguraViewModel(
             System.currentTimeMillis() > backupPickerGraceUntilMillis
         backupPickerGraceUntilMillis = 0L
         if (expired) {
+            if (uri != null) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    BackupHelper.deleteUriSafely(getApplication(), uri)
+                    repository.setPendingCleanupBackupUri(null)
+                }
+            }
             lockSupervisorArea()
             return
         }
         if (uri != null) {
+            // Mark destination file for cleanup BEFORE writing starts (never applied to restore URIs)
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.setPendingCleanupBackupUri(uri.toString())
+            }
             _backupUiState.update {
                 it.copy(pendingCreateUri = uri, status = null, isError = false)
             }
@@ -496,8 +557,18 @@ class ObraSeguraViewModel(
     }
 
     fun cancelPendingBackupDialog() {
+        abandonPendingCreateUri()
         _backupUiState.update {
             it.copy(pendingCreateUri = null, pendingRestoreUri = null)
+        }
+    }
+
+    private fun abandonPendingCreateUri() {
+        val createUri = _backupUiState.value.pendingCreateUri ?: return
+        _backupUiState.update { it.copy(pendingCreateUri = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            BackupHelper.deleteUriSafely(getApplication(), createUri)
+            repository.setPendingCleanupBackupUri(null)
         }
     }
 
@@ -510,12 +581,20 @@ class ObraSeguraViewModel(
     fun executeCreateBackup(password: String) {
         val destUri = _backupUiState.value.pendingCreateUri ?: return
         if (_backupUiState.value.busy) return
+        val currentSettings = settings.value
         _backupUiState.update {
             it.copy(pendingCreateUri = null, busy = true, status = null, isError = false)
         }
         viewModelScope.launch {
-            BackupHelper.createEncryptedBackup(getApplication(), destUri, password)
+            repository.setPendingCleanupBackupUri(destUri.toString())
+            BackupHelper.createEncryptedBackup(
+                context = getApplication(),
+                destUri = destUri,
+                password = password,
+                settings = currentSettings,
+            )
                 .onSuccess { summary ->
+                    repository.setPendingCleanupBackupUri(null)
                     repository.markBackupCompleted()
                     _backupUiState.update {
                         it.copy(
@@ -530,6 +609,8 @@ class ObraSeguraViewModel(
                     }
                 }
                 .onFailure {
+                    BackupHelper.deleteUriSafely(getApplication(), destUri)
+                    repository.setPendingCleanupBackupUri(null)
                     _backupUiState.update {
                         it.copy(
                             busy = false,
@@ -561,12 +642,17 @@ class ObraSeguraViewModel(
                         it.copy(busy = false, pendingInspection = inspection, isError = false)
                     }
                 }
-                .onFailure {
+                .onFailure { err ->
+                    val status = if (err is BackupLimitExceededException) {
+                        BackupStatus.TooLarge
+                    } else {
+                        BackupStatus.InvalidOrFailed
+                    }
                     _backupUiState.update {
                         it.copy(
                             busy = false,
                             isError = true,
-                            status = BackupStatus.InvalidOrFailed,
+                            status = status,
                         )
                     }
                 }
@@ -581,7 +667,22 @@ class ObraSeguraViewModel(
         }
         viewModelScope.launch {
             BackupHelper.commitStagedRestore(getApplication(), inspection)
-                .onSuccess {
+                .onSuccess { result ->
+                    result.restoredSettings?.let { s ->
+                        repository.preferences.applyRestoredNonSensitiveSettings(
+                            companyName = s.companyName,
+                            supervisorName = s.supervisorName,
+                            languageCode = s.languageCode,
+                            fontSizeKey = s.fontSizeKey,
+                            reminderDays = s.reminderDays,
+                            autoReadEnabled = s.autoReadEnabled,
+                        )
+                    }
+                    withContext(Dispatchers.IO) {
+                        runCatching { draftFile.delete() }
+                    }
+                    _sessionDraft.value = null
+                    _lastSavedSession.value = null
                     (getApplication() as? ObraSeguraApp)?.rebuildContainer()
                     _backupUiState.update {
                         it.copy(busy = false, isError = false, status = BackupStatus.Restored)
@@ -589,8 +690,19 @@ class ObraSeguraViewModel(
                     onRestartReady()
                 }
                 .onFailure {
-                    _backupUiState.update {
-                        it.copy(busy = false, isError = true, status = BackupStatus.InvalidOrFailed)
+                    val markerFile = File(getApplication<Application>().filesDir, ROLLBACK_MARKER_FILE)
+                    if (!markerFile.exists()) {
+                        // Rollback succeeded & integrity verified: rebuild container and restart cleanly
+                        (getApplication() as? ObraSeguraApp)?.rebuildContainer()
+                        _backupUiState.update {
+                            it.copy(busy = false, isError = true, status = BackupStatus.RestoreRecovered)
+                        }
+                        onRestartReady()
+                    } else {
+                        // Keep rollback marker & directory so next launch retries recovery
+                        _backupUiState.update {
+                            it.copy(busy = false, isError = true, status = BackupStatus.RestoreUnverified)
+                        }
                     }
                 }
         }

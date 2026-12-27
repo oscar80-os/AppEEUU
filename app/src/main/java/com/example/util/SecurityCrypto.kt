@@ -67,7 +67,12 @@ object SecurityCrypto {
 
     private fun deriveKeyBytes(password: CharArray, salt: ByteArray, iterations: Int): ByteArray {
         val spec = PBEKeySpec(password, salt, iterations, KEY_LENGTH_BITS)
-        return SecretKeyFactory.getInstance(PBKDF2_ALGORITHM).generateSecret(spec).encoded
+        return try {
+            SecretKeyFactory.getInstance(PBKDF2_ALGORITHM).generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+            password.fill('\u0000')
+        }
     }
 
     private val BACKUP_MAGIC = "OBRASEG1".toByteArray(Charsets.US_ASCII)

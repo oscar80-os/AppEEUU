@@ -33,15 +33,19 @@ import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -185,6 +189,45 @@ fun SessionSetupScreen(
                         )
                     }
                 } else {
+                    Text(
+                        text = stringResource(
+                            R.string.session_selected_of_total,
+                            selectedIds.count { id -> activeWorkers.any { it.id == id } },
+                            activeWorkers.size,
+                        ),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("session_selected_counter"),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                selectedIds.clear()
+                                selectedIds.addAll(activeWorkers.map { it.id })
+                                showError = false
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("session_select_all_button"),
+                        ) {
+                            Text(stringResource(R.string.session_select_all))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                selectedIds.clear()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("session_clear_all_button"),
+                        ) {
+                            Text(stringResource(R.string.session_clear_all))
+                        }
+                    }
                     activeWorkers.forEach { worker ->
                         val checked = selectedIds.contains(worker.id)
                         Surface(
@@ -262,6 +305,7 @@ fun WorkerHandoffScreen(
     onStartQuiz: () -> Unit,
     onAttendedOnlySign: () -> Unit,
     onBack: () -> Unit,
+    onWorkerLanguageChange: (String) -> Unit = {},
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         Column(
@@ -319,7 +363,50 @@ fun WorkerHandoffScreen(
                     textAlign = TextAlign.Center,
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.handoff_language_label, worker.workerName),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            FilterChip(
+                                selected = worker.participantLanguage != "en",
+                                onClick = { onWorkerLanguageChange("es") },
+                                label = { Text(stringResource(R.string.lang_short_es)) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 52.dp)
+                                    .testTag("handoff_lang_es"),
+                            )
+                            FilterChip(
+                                selected = worker.participantLanguage == "en",
+                                onClick = { onWorkerLanguageChange("en") },
+                                label = { Text(stringResource(R.string.lang_short_en)) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 52.dp)
+                                    .testTag("handoff_lang_en"),
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
 
                 PrimaryOrangeButton(
                     text = stringResource(R.string.handoff_start_quiz),
@@ -550,6 +637,7 @@ fun SessionSummaryScreen(
     val scope = rememberCoroutineScope()
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+    var showPdfLangDialog by remember { mutableStateOf(false) }
 
     val genericError = stringResource(R.string.error_generic)
     val exportError = stringResource(R.string.records_export_error)
@@ -633,13 +721,20 @@ fun SessionSummaryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(p.workerName, style = MaterialTheme.typography.titleMedium)
-                                Text(p.workerTrade, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (p.quizCompleted && p.totalQuestions > 0) {
-                                    Text("${p.correctAnswers}/${p.totalQuestions} (${p.scorePercent}%)", style = MaterialTheme.typography.bodySmall)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(p.workerName, style = MaterialTheme.typography.titleMedium)
+                                    val langLabel = stringResource(
+                                        if (p.participantLanguage == "en") R.string.lang_short_en else R.string.lang_short_es,
+                                    )
+                                    Text(
+                                        "${p.workerTrade} • $langLabel",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (p.quizCompleted && p.totalQuestions > 0) {
+                                        Text("${p.correctAnswers}/${p.totalQuestions} (${p.scorePercent}%)", style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
-                            }
                             StatusBadge(status = p.status)
                         }
                     }
@@ -668,16 +763,7 @@ fun SessionSummaryScreen(
                     PrimaryOrangeButton(
                         text = stringResource(R.string.summary_share_pdf),
                         icon = Icons.Rounded.PictureAsPdf,
-                        onClick = {
-                            scope.launch {
-                                val localizedCtx = LocaleHelper.createLocalizedContext(context, languageCode)
-                                ExportHelper.generateSessionPdf(localizedCtx, savedSession, languageCode)
-                                    .onSuccess { pdf ->
-                                        ExportHelper.shareFile(context, pdf, "application/pdf", shareTitle)
-                                    }
-                                    .onFailure { errorMsg = exportError }
-                            }
-                        },
+                        onClick = { showPdfLangDialog = true },
                         testTag = "summary_share_pdf_button",
                     )
                     PrimaryNavyButton(
@@ -690,4 +776,86 @@ fun SessionSummaryScreen(
             }
         }
     }
+
+    if (showPdfLangDialog && savedSession != null) {
+        PdfLanguageDialog(
+            defaultLanguage = languageCode,
+            onDismiss = { showPdfLangDialog = false },
+            onConfirm = { chosenLang ->
+                showPdfLangDialog = false
+                scope.launch {
+                    val localizedCtx = LocaleHelper.createLocalizedContext(context, chosenLang)
+                    ExportHelper.generateSessionPdf(localizedCtx, savedSession, chosenLang)
+                        .onSuccess { pdf ->
+                            ExportHelper.shareFile(context, pdf, "application/pdf", shareTitle)
+                        }
+                        .onFailure { errorMsg = exportError }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun PdfLanguageDialog(
+    defaultLanguage: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var chosenLang by remember(defaultLanguage) {
+        mutableStateOf(if (defaultLanguage == "en") "en" else "es")
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pdf_lang_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(R.string.pdf_lang_dialog_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    FilterChip(
+                        selected = chosenLang == "es",
+                        onClick = { chosenLang = "es" },
+                        label = { Text(stringResource(R.string.lang_short_es)) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .testTag("pdf_lang_es"),
+                    )
+                    FilterChip(
+                        selected = chosenLang == "en",
+                        onClick = { chosenLang = "en" },
+                        label = { Text(stringResource(R.string.lang_short_en)) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .testTag("pdf_lang_en"),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(chosenLang) },
+                modifier = Modifier
+                    .heightIn(min = 52.dp)
+                    .testTag("pdf_lang_confirm_button"),
+            ) {
+                Text(stringResource(R.string.action_continue))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 52.dp),
+            ) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }

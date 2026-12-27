@@ -83,6 +83,7 @@ data class AppSettings(
     val lastBackupAtMillis: Long = 0L,
     val firstSetupAtMillis: Long = 0L,
     val reminderDays: Int = 0, // 0 = off, optional reminder interval in days
+    val autoReadEnabled: Boolean = false,
     val isLoaded: Boolean = false,
 ) {
     val hasLegacyPin: Boolean get() = supervisorPinHash.isNotBlank() && pinVersion < 2

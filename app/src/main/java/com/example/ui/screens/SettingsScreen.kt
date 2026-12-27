@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
-import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
@@ -36,11 +39,14 @@ import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -64,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.MainActivity
@@ -103,6 +110,7 @@ fun SettingsScreen(
     onConfirmStagedRestore: (onRestartReady: () -> Unit) -> Unit,
     onEraseAllDataWithPin: (currentPin: String, onResult: (Boolean) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
+    hasUnfinishedDraft: Boolean = false,
 ) {
     val context = LocalContext.current
 
@@ -115,9 +123,11 @@ fun SettingsScreen(
     var newRecoveryCode by remember { mutableStateOf<String?>(null) }
 
     var showEraseDialog by remember { mutableStateOf(false) }
-    var privacyPlaceholderMsg by remember { mutableStateOf(false) }
+    var emailCopiedMessage by remember { mutableStateOf(false) }
 
     val privacyUrl = stringResource(R.string.settings_privacy_url)
+    val supportEmail = stringResource(R.string.settings_support_email)
+    val supportSubject = stringResource(R.string.settings_support_email_subject)
 
     val createBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -421,6 +431,9 @@ fun SettingsScreen(
                         BackupStatus.CreateFailed -> stringResource(R.string.settings_backup_create_failed)
                         BackupStatus.Restored -> stringResource(R.string.settings_backup_restored)
                         BackupStatus.InvalidOrFailed -> stringResource(R.string.settings_backup_invalid)
+                        BackupStatus.TooLarge -> stringResource(R.string.settings_backup_too_large)
+                        BackupStatus.RestoreRecovered -> stringResource(R.string.settings_backup_restore_recovered)
+                        BackupStatus.RestoreUnverified -> stringResource(R.string.settings_backup_restore_unverified)
                     }
                     Text(
                         text = msg,
@@ -472,36 +485,50 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = stringResource(
-                        R.string.settings_support_label,
-                        stringResource(R.string.settings_support_email),
-                    ),
+                    text = stringResource(R.string.settings_developer_label),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
+                SecondaryOutlinedButton(
+                    text = stringResource(R.string.settings_support_label, supportEmail),
+                    icon = Icons.Rounded.Email,
+                    onClick = {
+                        val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                            data = Uri.parse("mailto:$supportEmail")
+                            putExtra(Intent.EXTRA_EMAIL, arrayOf(supportEmail))
+                            putExtra(Intent.EXTRA_SUBJECT, supportSubject)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        val opened = runCatching {
+                            context.startActivity(emailIntent)
+                            true
+                        }.getOrDefault(false)
+                        if (!opened) {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("support_email", supportEmail))
+                            emailCopiedMessage = true
+                        }
+                    },
+                    testTag = "settings_support_email_button",
+                )
+                if (emailCopiedMessage) {
+                    Text(
+                        text = stringResource(R.string.settings_support_copied, supportEmail),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = ObraSeguraTokens.colors.success,
+                    )
+                }
                 SecondaryOutlinedButton(
                     text = stringResource(R.string.settings_privacy_link_button),
                     icon = Icons.Rounded.OpenInBrowser,
                     onClick = {
-                        if (privacyUrl.startsWith("https://")) {
-                            privacyPlaceholderMsg = false
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl)).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            runCatching { context.startActivity(intent) }
-                        } else {
-                            privacyPlaceholderMsg = true
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
+                        runCatching { context.startActivity(intent) }
                     },
                     testTag = "settings_privacy_link_button",
                 )
-                if (privacyPlaceholderMsg) {
-                    Text(
-                        text = stringResource(R.string.settings_privacy_link_placeholder),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ObraSeguraTokens.colors.onWarningContainer,
-                    )
-                }
             }
         }
 
@@ -568,6 +595,7 @@ fun SettingsScreen(
     if (backupUiState.pendingCreateUri != null) {
         BackupPasswordDialog(
             title = stringResource(R.string.settings_backup_create),
+            isCreateMode = true,
             onDismiss = onCancelPendingBackupDialog,
             onConfirm = onExecuteCreateBackup,
         )
@@ -576,6 +604,7 @@ fun SettingsScreen(
     if (backupUiState.pendingRestoreUri != null) {
         BackupPasswordDialog(
             title = stringResource(R.string.settings_backup_restore),
+            isCreateMode = false,
             onDismiss = onCancelPendingBackupDialog,
             onConfirm = onInspectSelectedBackup,
         )
@@ -586,14 +615,30 @@ fun SettingsScreen(
             onDismissRequest = onCancelPendingRestoreConfirm,
             title = { Text(stringResource(R.string.settings_backup_restore_confirm_title)) },
             text = {
-                Text(
-                    stringResource(
-                        R.string.settings_backup_restore_confirm_body,
-                        inspection.workerCount,
-                        inspection.sessionCount,
-                        inspection.signatureCount,
-                    ),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        stringResource(
+                            R.string.settings_backup_restore_confirm_body,
+                            inspection.workerCount,
+                            inspection.sessionCount,
+                            inspection.signatureCount,
+                        ),
+                    )
+                    if (hasUnfinishedDraft) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ObraSeguraTokens.colors.warningContainer,
+                            border = BorderStroke(1.dp, ObraSeguraTokens.colors.warning),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_backup_restore_draft_warning),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = ObraSeguraTokens.colors.onWarningContainer,
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
@@ -604,7 +649,7 @@ fun SettingsScreen(
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                             }
                             context.startActivity(restartIntent)
-                            (context as? Activity)?.finish()
+                            LocaleHelper.findActivity(context)?.finish()
                         }
                     },
                     modifier = Modifier.heightIn(min = 56.dp),
@@ -788,12 +833,24 @@ private fun ChangePinDialog(
 @Composable
 private fun BackupPasswordDialog(
     title: String,
+    isCreateMode: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var showConfirmPassword by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
-    val pwdErr = stringResource(R.string.settings_backup_password_error)
+
+    val minLen = if (isCreateMode) 8 else 6
+    val pwdErr = stringResource(
+        if (isCreateMode) R.string.settings_backup_password_error
+        else R.string.settings_backup_restore_password_error,
+    )
+    val mismatchErr = stringResource(R.string.settings_backup_password_mismatch)
+    val showLabel = stringResource(R.string.settings_backup_show_password)
+    val hideLabel = stringResource(R.string.settings_backup_hide_password)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -811,12 +868,59 @@ private fun BackupPasswordDialog(
                         password = it
                         errorText = null
                     },
-                    label = { Text(stringResource(R.string.settings_backup_password_label)) },
-                    visualTransformation = PasswordVisualTransformation(),
+                    label = {
+                        Text(
+                            stringResource(
+                                if (isCreateMode) R.string.settings_backup_password_label
+                                else R.string.settings_backup_restore_password_label,
+                            ),
+                        )
+                    },
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { showPassword = !showPassword },
+                            modifier = Modifier.testTag("backup_password_toggle"),
+                        ) {
+                            Icon(
+                                imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (showPassword) hideLabel else showLabel,
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("backup_password_input"),
                 )
+                if (isCreateMode) {
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = {
+                            confirmPassword = it
+                            errorText = null
+                        },
+                        label = { Text(stringResource(R.string.settings_backup_password_confirm_label)) },
+                        visualTransformation = if (showConfirmPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { showConfirmPassword = !showConfirmPassword },
+                                modifier = Modifier.testTag("backup_password_confirm_toggle"),
+                            ) {
+                                Icon(
+                                    imageVector = if (showConfirmPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = if (showConfirmPassword) hideLabel else showLabel,
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("backup_password_confirm_input"),
+                    )
+                }
                 errorText?.let { msg ->
                     Text(
                         text = msg,
@@ -829,13 +933,15 @@ private fun BackupPasswordDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (password.length < 6) {
-                        errorText = pwdErr
-                    } else {
-                        onConfirm(password)
+                    when {
+                        password.length < minLen -> errorText = pwdErr
+                        isCreateMode && password != confirmPassword -> errorText = mismatchErr
+                        else -> onConfirm(password)
                     }
                 },
-                modifier = Modifier.heightIn(min = 56.dp),
+                modifier = Modifier
+                    .heightIn(min = 56.dp)
+                    .testTag("backup_password_confirm_button"),
             ) {
                 Text(
                     text = stringResource(R.string.action_continue),
@@ -846,7 +952,9 @@ private fun BackupPasswordDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 56.dp),
+                modifier = Modifier
+                    .heightIn(min = 56.dp)
+                    .testTag("backup_password_cancel_button"),
             ) {
                 Text(stringResource(R.string.action_cancel))
             }

@@ -39,6 +39,8 @@ class PreferencesRepository(private val context: Context) {
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val FIRST_SETUP_AT = longPreferencesKey("first_setup_at")
         val REMINDER_DAYS = intPreferencesKey("reminder_days")
+        val AUTO_READ_ENABLED = booleanPreferencesKey("auto_read_enabled")
+        val PENDING_CLEANUP_BACKUP_URI = stringPreferencesKey("pending_cleanup_backup_uri")
     }
 
     val settingsFlow: Flow<AppSettings> = context.obraSeguraDataStore.data.map { prefs ->
@@ -62,6 +64,7 @@ class PreferencesRepository(private val context: Context) {
             lastBackupAtMillis = prefs[Keys.LAST_BACKUP_AT] ?: 0L,
             firstSetupAtMillis = prefs[Keys.FIRST_SETUP_AT] ?: 0L,
             reminderDays = prefs[Keys.REMINDER_DAYS] ?: 0,
+            autoReadEnabled = prefs[Keys.AUTO_READ_ENABLED] ?: false,
             isLoaded = true,
         )
     }
@@ -185,6 +188,50 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setReminderDays(days: Int) {
         context.obraSeguraDataStore.edit { prefs ->
             prefs[Keys.REMINDER_DAYS] = days.coerceAtLeast(0)
+        }
+    }
+
+    suspend fun setAutoReadEnabled(enabled: Boolean) {
+        context.obraSeguraDataStore.edit { prefs ->
+            prefs[Keys.AUTO_READ_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setPendingCleanupBackupUri(uriString: String?) {
+        context.obraSeguraDataStore.edit { prefs ->
+            if (uriString.isNullOrBlank()) {
+                prefs.remove(Keys.PENDING_CLEANUP_BACKUP_URI)
+            } else {
+                prefs[Keys.PENDING_CLEANUP_BACKUP_URI] = uriString
+            }
+        }
+    }
+
+    suspend fun getPendingCleanupBackupUri(): String? {
+        var result: String? = null
+        context.obraSeguraDataStore.edit { prefs ->
+            result = prefs[Keys.PENDING_CLEANUP_BACKUP_URI]
+        }
+        return result
+    }
+
+    suspend fun applyRestoredNonSensitiveSettings(
+        companyName: String?,
+        supervisorName: String?,
+        languageCode: String?,
+        fontSizeKey: String?,
+        reminderDays: Int?,
+        autoReadEnabled: Boolean?,
+    ) {
+        context.obraSeguraDataStore.edit { prefs ->
+            if (!companyName.isNullOrBlank()) prefs[Keys.COMPANY_NAME] = companyName.trim()
+            if (supervisorName != null) prefs[Keys.SUPERVISOR_NAME] = supervisorName.trim()
+            if (languageCode == "es" || languageCode == "en") prefs[Keys.LANGUAGE_CODE] = languageCode
+            if (!fontSizeKey.isNullOrBlank()) {
+                prefs[Keys.FONT_SIZE] = FontSizeOption.fromKey(fontSizeKey).key
+            }
+            if (reminderDays != null) prefs[Keys.REMINDER_DAYS] = reminderDays.coerceAtLeast(0)
+            if (autoReadEnabled != null) prefs[Keys.AUTO_READ_ENABLED] = autoReadEnabled
         }
     }
 

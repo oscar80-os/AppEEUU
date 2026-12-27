@@ -77,6 +77,7 @@ fun RecordsScreen(
     var courseFilterId by remember { mutableStateOf<String?>(null) }
     var workerFilterId by remember { mutableStateOf<Long?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var pendingPdfSession by remember { mutableStateOf<SessionWithParticipants?>(null) }
 
     val filteredSessions = remember(sessions, dateFilter, courseFilterId, workerFilterId) {
         val now = System.currentTimeMillis()
@@ -432,18 +433,25 @@ fun RecordsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        val pLang = p.participantLanguage.ifBlank { session.talkLanguage }
+                                        val pLangLabel = stringResource(
+                                            if (pLang == "en") R.string.lang_short_en else R.string.lang_short_es,
+                                        )
                                         Text(
                                             text = if (p.workerTrade.isNotBlank()) "${p.workerName} (${p.workerTrade})" else p.workerName,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
-                                        if (p.participantStatus != ParticipantStatus.ATTENDED_ONLY && p.totalQuestions > 0) {
-                                            Text(
-                                                text = "${p.correctAnswers}/${p.totalQuestions} (${p.scorePercent}%)",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
+                                        val scorePart = if (p.participantStatus != ParticipantStatus.ATTENDED_ONLY && p.totalQuestions > 0) {
+                                            "${p.correctAnswers}/${p.totalQuestions} (${p.scorePercent}%) • $pLangLabel"
+                                        } else {
+                                            pLangLabel
                                         }
+                                        Text(
+                                            text = scorePart,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                     StatusBadge(status = p.participantStatus)
                                 }
@@ -453,22 +461,7 @@ fun RecordsScreen(
                         PrimaryNavyButton(
                             text = "${stringResource(R.string.legal_doc_title)} (${stringResource(R.string.records_export_pdf_item)})",
                             icon = Icons.Rounded.PictureAsPdf,
-                            onClick = {
-                                scope.launch {
-                                    errorMsg = null
-                                    val localizedCtx = LocaleHelper.createLocalizedContext(context, languageCode)
-                                    ExportHelper.generateSessionPdf(localizedCtx, swp, languageCode)
-                                        .onSuccess { pdf ->
-                                            ExportHelper.shareFile(
-                                                context = context,
-                                                file = pdf,
-                                                mimeType = "application/pdf",
-                                                chooserTitle = shareTitle,
-                                            )
-                                        }
-                                        .onFailure { errorMsg = exportError }
-                                }
-                            },
+                            onClick = { pendingPdfSession = swp },
                             testTag = "record_pdf_${session.id}",
                         )
                     }
@@ -477,5 +470,29 @@ fun RecordsScreen(
         }
 
         item { Spacer(modifier = Modifier.height(12.dp)) }
+    }
+
+    pendingPdfSession?.let { targetSession ->
+        PdfLanguageDialog(
+            defaultLanguage = languageCode,
+            onDismiss = { pendingPdfSession = null },
+            onConfirm = { chosenLang ->
+                pendingPdfSession = null
+                scope.launch {
+                    errorMsg = null
+                    val localizedCtx = LocaleHelper.createLocalizedContext(context, chosenLang)
+                    ExportHelper.generateSessionPdf(localizedCtx, targetSession, chosenLang)
+                        .onSuccess { pdf ->
+                            ExportHelper.shareFile(
+                                context = context,
+                                file = pdf,
+                                mimeType = "application/pdf",
+                                chooserTitle = shareTitle,
+                            )
+                        }
+                        .onFailure { errorMsg = exportError }
+                }
+            },
+        )
     }
 }

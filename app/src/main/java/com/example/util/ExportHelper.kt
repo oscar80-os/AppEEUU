@@ -107,8 +107,13 @@ object ExportHelper {
         val nameLayout = StaticLayout.Builder
             .obtain(displayName, 0, displayName.length, namePaint, (COL_NAME - 10f).toInt())
             .build()
+        val tradeText = buildString {
+            append(p.workerTrade.ifBlank { "—" })
+            val langTag = if (p.participantLanguage == "en") "EN" else "ES"
+            append("\n").append(langTag)
+        }
         val tradeLayout = StaticLayout.Builder
-            .obtain(p.workerTrade.ifBlank { "—" }, 0, p.workerTrade.ifBlank { "—" }.length, tradePaint, (COL_TRADE - 8f).toInt())
+            .obtain(tradeText, 0, tradeText.length, tradePaint, (COL_TRADE - 8f).toInt())
             .build()
         val textH = maxOf(nameLayout.height, tradeLayout.height).toFloat() + 14f
         return maxOf(46f, textH)
@@ -346,8 +351,14 @@ object ExportHelper {
             drawWrappedInBox(canvas, displayName, cellNamePaint, cx + 5f, y + 6f, (COL_NAME - 10f).toInt())
             cx += COL_NAME
 
-            // Trade
-            drawWrappedInBox(canvas, p.workerTrade.ifBlank { "—" }, cellPaint, cx + 4f, y + 8f, (COL_TRADE - 8f).toInt())
+            // Trade + individual talk language
+            val langLabel = if (p.participantLanguage == "en") {
+                ctx.getString(R.string.lang_short_en)
+            } else {
+                ctx.getString(R.string.lang_short_es)
+            }
+            val tradeAndLang = "${p.workerTrade.ifBlank { "—" }}\n$langLabel"
+            drawWrappedInBox(canvas, tradeAndLang, cellPaint, cx + 4f, y + 7f, (COL_TRADE - 8f).toInt())
             cx += COL_TRADE
 
             // Status pill
@@ -385,9 +396,8 @@ object ExportHelper {
             drawWrappedInBox(canvas, scoreText, cellPaint, cx + 4f, y + 10f, (COL_SCORE - 8f).toInt())
             cx += COL_SCORE
 
-            // Time
-            val timeText = SimpleDateFormat("HH:mm\nMMM d", LocaleHelper.localeFor(languageCode))
-                .format(Date(p.signedAtMillis))
+            // Time (12-hour format using phone timezone)
+            val timeText = LocaleHelper.formatTime12hWithDate(p.signedAtMillis, languageCode)
             drawWrappedInBox(canvas, timeText, cellPaint, cx + 4f, y + 10f, (COL_TIME - 8f).toInt())
             cx += COL_TIME
 
@@ -524,7 +534,7 @@ object ExportHelper {
                         s.companyName,
                         s.supervisorName,
                         s.jobSite,
-                        s.talkLanguage,
+                        p.participantLanguage.ifBlank { s.talkLanguage },
                         courseTitle,
                         s.courseVersion,
                         draftStr,

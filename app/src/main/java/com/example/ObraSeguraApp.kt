@@ -28,6 +28,7 @@ class ObraSeguraApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.example.util.BackupHelper.recoverIncompleteRestoreIfNeeded(this)
         container = AppContainer(this)
     }
 
