@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import com.example.data.local.ObraSeguraDatabase
 import com.example.data.model.AppSettings
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,14 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class BackupLimitExceededException(message: String) : IllegalStateException(message)
+
+class InsufficientStorageException(message: String) : IllegalStateException(message)
+
+class RestoreRollbackException(
+    val verified: Boolean,
+    val liveFilesModified: Boolean,
+    cause: Throwable,
+) : IllegalStateException(cause.message ?: "Restore failed", cause)
 
 data class RestoredAppSettings(
     val companyName: String?,
@@ -58,6 +67,47 @@ data class RestoreCommitResult(
     val restoredSettings: RestoredAppSettings?,
 )
 
+private data class RollbackManifest(
+    val hasDb: Boolean,
+    val dbSize: Long,
+    val walSize: Long,
+    val shmSize: Long,
+    val signatures: Map<String, Long>,
+) {
+    fun toJson(): String = JSONObject().apply {
+        put("hasDb", hasDb)
+        put("dbSize", dbSize)
+        put("walSize", walSize)
+        put("shmSize", shmSize)
+        put(
+            "signatures",
+            JSONObject().apply {
+                signatures.forEach { (name, size) -> put(name, size) }
+            },
+        )
+    }.toString()
+
+    companion object {
+        fun fromJson(json: String): RollbackManifest {
+            val obj = JSONObject(json)
+            val sigObj = obj.optJSONObject("signatures") ?: JSONObject()
+            val sigs = mutableMapOf<String, Long>()
+            val keys = sigObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                sigs[k] = sigObj.getLong(k)
+            }
+            return RollbackManifest(
+                hasDb = obj.optBoolean("hasDb", false),
+                dbSize = obj.optLong("dbSize", -1L),
+                walSize = obj.optLong("walSize", -1L),
+                shmSize = obj.optLong("shmSize", -1L),
+                signatures = sigs,
+            )
+        }
+    }
+}
+
 object BackupHelper {
     private const val DB_ENTRY = "db/obra_segura.db"
     private const val SETTINGS_ENTRY = "settings/app_settings.json"
@@ -66,6 +116,8 @@ object BackupHelper {
     private const val MIN_DB_VERSION = 1
     private const val MAX_DB_VERSION = 3
     private const val ROLLBACK_MARKER_FILE = "pending_restore_rollback.txt"
+    private const val ROLLBACK_MANIFEST_FILE = "rollback_manifest.json"
+    private const val SAFETY_MARGIN_BYTES = 10L * 1024L * 1024L // 10 MB
 
     const val MIN_CREATE_PASSWORD_LENGTH = 8
     const val MIN_RESTORE_PASSWORD_LENGTH = 6
@@ -75,13 +127,50 @@ object BackupHelper {
     const val MAX_ENTRY_UNCOMPRESSED_BYTES = 100L * 1024L * 1024L // 100 MB
     const val MAX_TOTAL_UNCOMPRESSED_BYTES = 500L * 1024L * 1024L // 500 MB
 
+    /**
+     * Checks whether a destination URI already contains non-empty data.
+     * Pre-existing non-empty files must NEVER be deleted on cancel or failure before writing.
+     */
+    fun uriHasExistingContent(context: Context, uri: Uri): Boolean {
+        return runCatching {
+            if (uri.scheme == "file") {
+                val f = uri.path?.let { File(it) } ?: return false
+                return f.exists() && f.length() > 0L
+            }
+            // Try OpenableColumns.SIZE first
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(OpenableColumns.SIZE)
+                    if (idx >= 0 && !c.isNull(idx)) {
+                        return c.getLong(idx) > 0L
+                    }
+                }
+            }
+            // Fallback to AssetFileDescriptor statLength
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                if (afd.length >= 0L) return afd.length > 0L
+            }
+            // Last resort: peek 1 byte
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                input.read() >= 0
+            } ?: false
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Builds and verifies the encrypted backup completely in cacheDir FIRST.
+     * Only AFTER decryption, integrity_check, and count comparison succeed is the file
+     * copied to destUri. Never deletes a pre-existing non-empty destUri on failure.
+     */
     suspend fun createEncryptedBackup(
         context: Context,
         destUri: Uri,
         password: String,
         settings: AppSettings? = null,
+        deleteDestOnFailure: Boolean = false,
     ): Result<BackupVerificationSummary> = withContext(Dispatchers.IO) {
         val tempSnapshot = File(context.cacheDir, "backup_snapshot_${UUID.randomUUID()}.db")
+        val tempEncrypted = File(context.cacheDir, "backup_verified_${UUID.randomUUID()}.obraseg")
         try {
             require(password.length >= MIN_CREATE_PASSWORD_LENGTH) {
                 "Password must be at least $MIN_CREATE_PASSWORD_LENGTH characters"
@@ -90,24 +179,19 @@ object BackupHelper {
             val dbFile = context.getDatabasePath(ObraSeguraDatabase.DATABASE_NAME)
             val sigDir = File(context.filesDir, "signatures")
 
-            // Snapshot live DB reliably (handles active WAL mode cleanly)
+            // 1. Snapshot live DB reliably (handles active WAL mode cleanly)
             snapshotDatabaseSafely(db, dbFile, tempSnapshot)
             val expectedCounts = readDatabaseAndSigCounts(tempSnapshot, sigDir)
 
+            // 2. Build encrypted archive in cacheDir first
             val settingsJson = settings?.let { buildNonSensitiveSettingsJson(it) }
             val zipBytes = buildBackupZip(tempSnapshot, sigDir, settingsJson)
             val encrypted = SecurityCrypto.encryptBackupBytes(zipBytes, password)
+            tempEncrypted.writeBytes(encrypted)
 
-            context.contentResolver.openOutputStream(destUri, "wt")?.use { out ->
-                out.write(encrypted)
-                out.flush()
-            } ?: error("Cannot open output stream")
-
-            // Post-write verification: re-open, decrypt, integrity_check, compare counts
-            val reopenedBytes = context.contentResolver.openInputStream(destUri)?.use { it.readBytes() }
-                ?: error("Cannot reopen backup for verification")
-            val inspection = inspectBackupBytes(context, reopenedBytes, password)
-            try {
+            // 3. Verify the cacheDir archive BEFORE touching destUri
+            val inspection = inspectBackupBytes(context, tempEncrypted.readBytes(), password)
+            val summary = try {
                 check(inspection.workerCount == expectedCounts.workerCount) {
                     "Worker count mismatch after backup verification"
                 }
@@ -120,28 +204,55 @@ object BackupHelper {
                 check(inspection.signatureCount == expectedCounts.signatureCount) {
                     "Signature count mismatch after backup verification"
                 }
-                Result.success(
-                    BackupVerificationSummary(
-                        workerCount = inspection.workerCount,
-                        sessionCount = inspection.sessionCount,
-                        participantCount = inspection.participantCount,
-                        signatureCount = inspection.signatureCount,
-                        hasSettings = inspection.restoredSettings != null,
-                    ),
+                BackupVerificationSummary(
+                    workerCount = inspection.workerCount,
+                    sessionCount = inspection.sessionCount,
+                    participantCount = inspection.participantCount,
+                    signatureCount = inspection.signatureCount,
+                    hasSettings = inspection.restoredSettings != null,
                 )
             } finally {
                 inspection.dispose()
             }
+
+            // 4. Only after verification passes, copy verified file to destUri
+            context.contentResolver.openOutputStream(destUri, "wt")?.use { out ->
+                FileInputStream(tempEncrypted).use { input ->
+                    input.copyTo(out)
+                }
+                out.flush()
+            } ?: error("Cannot open output stream")
+
+            // Confirm copied bytes match exact expected length
+            val copiedLength = context.contentResolver.openInputStream(destUri)?.use { input ->
+                var total = 0L
+                val buf = ByteArray(8192)
+                while (true) {
+                    val r = input.read(buf)
+                    if (r <= 0) break
+                    total += r
+                }
+                total
+            } ?: error("Cannot verify copied backup destination")
+            check(copiedLength == tempEncrypted.length()) {
+                "Copied backup size mismatch ($copiedLength != ${tempEncrypted.length()})"
+            }
+
+            Result.success(summary)
         } catch (err: Throwable) {
-            deleteUriSafely(context, destUri)
+            if (deleteDestOnFailure) {
+                deleteUriSafely(context, destUri)
+            }
             Result.failure(err)
         } finally {
             runCatching { tempSnapshot.delete() }
+            runCatching { tempEncrypted.delete() }
         }
     }
 
     /**
      * Internal test-friendly overload accepting arbitrary RoomDatabase, DB file, sigDir, and dest File.
+     * Also verifies inside cacheDir before copying to destFile.
      */
     internal fun createEncryptedBackupToFile(
         context: Context,
@@ -154,6 +265,8 @@ object BackupHelper {
         minPasswordLength: Int = MIN_CREATE_PASSWORD_LENGTH,
     ): Result<BackupVerificationSummary> {
         val tempSnapshot = File(context.cacheDir, "backup_snapshot_${UUID.randomUUID()}.db")
+        val tempEncrypted = File(context.cacheDir, "backup_verified_${UUID.randomUUID()}.obraseg")
+        val destExistedWithContent = destFile.exists() && destFile.length() > 0L
         return try {
             require(password.length >= minPasswordLength) {
                 "Password must be at least $minPasswordLength characters"
@@ -163,32 +276,37 @@ object BackupHelper {
             val settingsJson = settings?.let { buildNonSensitiveSettingsJson(it) }
             val zipBytes = buildBackupZip(tempSnapshot, sigDir, settingsJson)
             val encrypted = SecurityCrypto.encryptBackupBytes(zipBytes, password)
-            destFile.parentFile?.mkdirs()
-            destFile.writeBytes(encrypted)
+            tempEncrypted.writeBytes(encrypted)
 
-            val inspection = inspectBackupBytes(context, destFile.readBytes(), password)
-            try {
+            val inspection = inspectBackupBytes(context, tempEncrypted.readBytes(), password)
+            val summary = try {
                 check(inspection.workerCount == expectedCounts.workerCount) { "Worker count mismatch" }
                 check(inspection.sessionCount == expectedCounts.sessionCount) { "Session count mismatch" }
                 check(inspection.participantCount == expectedCounts.participantCount) { "Participant count mismatch" }
                 check(inspection.signatureCount == expectedCounts.signatureCount) { "Signature count mismatch" }
-                Result.success(
-                    BackupVerificationSummary(
-                        workerCount = inspection.workerCount,
-                        sessionCount = inspection.sessionCount,
-                        participantCount = inspection.participantCount,
-                        signatureCount = inspection.signatureCount,
-                        hasSettings = inspection.restoredSettings != null,
-                    ),
+                BackupVerificationSummary(
+                    workerCount = inspection.workerCount,
+                    sessionCount = inspection.sessionCount,
+                    participantCount = inspection.participantCount,
+                    signatureCount = inspection.signatureCount,
+                    hasSettings = inspection.restoredSettings != null,
                 )
             } finally {
                 inspection.dispose()
             }
+
+            destFile.parentFile?.mkdirs()
+            tempEncrypted.copyTo(destFile, overwrite = true)
+            check(destFile.length() == tempEncrypted.length()) { "Copied backup size mismatch" }
+            Result.success(summary)
         } catch (err: Throwable) {
-            runCatching { destFile.delete() }
+            if (!destExistedWithContent) {
+                runCatching { destFile.delete() }
+            }
             Result.failure(err)
         } finally {
             runCatching { tempSnapshot.delete() }
+            runCatching { tempEncrypted.delete() }
         }
     }
 
@@ -230,7 +348,6 @@ object BackupHelper {
         if (tempSnapshot.exists()) tempSnapshot.delete()
 
         val supportDb = roomDb.openHelper.writableDatabase
-        // First try VACUUM INTO (atomic snapshot even with active WAL, SQLite 3.27+)
         val vacuumSucceeded = runCatching {
             val escaped = tempSnapshot.absolutePath.replace("'", "''")
             supportDb.execSQL("VACUUM INTO '$escaped'")
@@ -239,7 +356,6 @@ object BackupHelper {
 
         if (vacuumSucceeded) return
 
-        // Fallback: run WAL checkpoint and actually read the returned row
         var checkpointOk = false
         for (attempt in 0 until 3) {
             val cursor = supportDb.query("PRAGMA wal_checkpoint(FULL)")
@@ -389,14 +505,12 @@ object BackupHelper {
                 "Backup does not contain a database"
             }
 
-            // Check SQLite magic header
             val header = ByteArray(15)
             FileInputStream(stagedDb).use { it.read(header) }
             require(String(header, Charsets.US_ASCII) == SQLITE_MAGIC) {
                 "Invalid SQLite database header"
             }
 
-            // Open read-only to check PRAGMA integrity_check, version, and required tables
             val checkDb = SQLiteDatabase.openDatabase(
                 stagedDb.absolutePath,
                 null,
@@ -485,10 +599,52 @@ object BackupHelper {
         return entryRead
     }
 
+    private fun calculateDirectorySize(dir: File): Long {
+        if (!dir.exists()) return 0L
+        if (dir.isFile) return dir.length()
+        return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
+
+    private fun collectSignatureSizes(sigDir: File): Map<String, Long> {
+        if (!sigDir.exists()) return emptyMap()
+        return sigDir.listFiles()
+            ?.filter { it.isFile }
+            ?.sortedBy { it.name }
+            ?.associate { it.name to it.length() }
+            .orEmpty()
+    }
+
+    private fun verifyDirectoryMatchesManifest(
+        dbFile: File,
+        walFile: File,
+        shmFile: File,
+        sigDir: File,
+        manifest: RollbackManifest,
+    ): Boolean {
+        if (manifest.hasDb) {
+            if (!dbFile.exists() || dbFile.length() != manifest.dbSize) return false
+            if (!verifySqliteIntegrity(dbFile)) return false
+        }
+        if (manifest.walSize >= 0L) {
+            if (!walFile.exists() || walFile.length() != manifest.walSize) return false
+        }
+        if (manifest.shmSize >= 0L) {
+            if (!shmFile.exists() || shmFile.length() != manifest.shmSize) return false
+        }
+        val actualSigs = collectSignatureSizes(sigDir)
+        if (actualSigs.size != manifest.signatures.size) return false
+        return manifest.signatures.all { (name, expectedSize) ->
+            actualSigs[name] == expectedSize
+        }
+    }
+
     /**
      * Atomically replaces live DB and signatures from a staged BackupInspection.
-     * Persists a rollback marker BEFORE modifying live files so even an unexpected process death
-     * mid-restore recovers cleanly on next launch. Only deletes rollbackDir once integrity is verified.
+     * - Checks free disk space for BOTH rollback copy and new restored data with safety margin first.
+     * - Verifies the entire rollback copy (DB integrity, signature count, and exact file sizes)
+     *   BEFORE modifying live files.
+     * - Tracks liveFilesModified so pre-replace failures never overwrite live files from rollbackDir.
+     * - On rollback recovery, verifies BOTH DB integrity AND every signature file size/count.
      */
     suspend fun commitStagedRestore(
         context: Context,
@@ -496,25 +652,53 @@ object BackupHelper {
         databaseName: String = ObraSeguraDatabase.DATABASE_NAME,
         targetSigDir: File = File(context.filesDir, "signatures"),
         closeRoom: () -> Unit = { ObraSeguraDatabase.closeInstance() },
+        availableBytesProvider: (File) -> Long = { it.usableSpace },
+        onBeforeReplaceHook: () -> Unit = {},
         onBeforeVerifyHook: () -> Unit = {},
     ): Result<RestoreCommitResult> = withContext(Dispatchers.IO) {
-        val rollbackDir = File(context.filesDir, "rollback_${UUID.randomUUID()}").apply { mkdirs() }
-        val markerFile = File(context.filesDir, ROLLBACK_MARKER_FILE)
         val dbFile = context.getDatabasePath(databaseName)
         val walFile = File("${dbFile.absolutePath}-wal")
         val shmFile = File("${dbFile.absolutePath}-shm")
-
         val stagedDb = File(inspection.stageDir, "obra_segura.db")
         val stagedSigDir = File(inspection.stageDir, "signatures")
-        var closedLiveDb = false
+        val markerFile = File(context.filesDir, ROLLBACK_MARKER_FILE)
+
+        // 0. Check free space for BOTH rollback copy + new restored data + margin BEFORE touching anything
+        val rollbackRequired = calculateDirectorySize(dbFile) +
+            calculateDirectorySize(walFile) +
+            calculateDirectorySize(shmFile) +
+            calculateDirectorySize(targetSigDir)
+        val newRestoreRequired = calculateDirectorySize(stagedDb) +
+            calculateDirectorySize(stagedSigDir)
+        val requiredTotal = ((rollbackRequired + newRestoreRequired) * 1.25).toLong() + SAFETY_MARGIN_BYTES
+        val availableBytes = runCatching { availableBytesProvider(context.filesDir) }.getOrDefault(0L)
+        if (availableBytes < requiredTotal) {
+            inspection.dispose()
+            return@withContext Result.failure(
+                InsufficientStorageException(
+                    "Need $requiredTotal bytes free to safely restore, only $availableBytes available",
+                ),
+            )
+        }
+
+        val rollbackDir = File(context.filesDir, "rollback_${UUID.randomUUID()}").apply { mkdirs() }
+        var liveFilesModified = false
         var safeToDeleteRollback = false
 
         try {
             check(stagedDb.exists()) { "Staged backup database no longer exists" }
 
-            // 1. Close live Room instance and snapshot current files for rollback
+            // 1. Close Room first so WAL checkpoint/removal finishes, THEN capture live manifest
+            val stagedSigManifest = collectSignatureSizes(stagedSigDir)
             closeRoom()
-            closedLiveDb = true
+
+            val liveManifest = RollbackManifest(
+                hasDb = dbFile.exists(),
+                dbSize = if (dbFile.exists()) dbFile.length() else -1L,
+                walSize = if (walFile.exists()) walFile.length() else -1L,
+                shmSize = if (shmFile.exists()) shmFile.length() else -1L,
+                signatures = collectSignatureSizes(targetSigDir),
+            )
 
             val rollbackDb = File(rollbackDir, "obra_segura.db")
             val rollbackWal = File(rollbackDir, "obra_segura.db-wal")
@@ -526,14 +710,31 @@ object BackupHelper {
             if (shmFile.exists()) shmFile.copyTo(rollbackShm, overwrite = true)
             if (targetSigDir.exists()) targetSigDir.copyRecursively(rollbackSig, overwrite = true)
 
-            // Write persistent marker BEFORE touching live files (covers crash mid-restore)
+            // 2. Verify ENTIRE rollback copy (DB integrity, signature count, exact file sizes) BEFORE modifying live data
+            check(
+                verifyDirectoryMatchesManifest(
+                    dbFile = rollbackDb,
+                    walFile = rollbackWal,
+                    shmFile = rollbackShm,
+                    sigDir = rollbackSig,
+                    manifest = liveManifest,
+                ),
+            ) { "Rollback copy failed full verification before restore" }
+
+            File(rollbackDir, ROLLBACK_MANIFEST_FILE).writeText(liveManifest.toJson(), Charsets.UTF_8)
+
+            // Write persistent marker BEFORE modifying live files (covers crash mid-restore)
             JSONObject().apply {
                 put("rollbackDirName", rollbackDir.name)
                 put("databaseName", databaseName)
                 put("targetSigPath", targetSigDir.absolutePath)
             }.let { markerFile.writeText(it.toString(), Charsets.UTF_8) }
 
-            // 2. Replace DB and signatures from stageDir
+            // Optional test hook before modifying live files
+            onBeforeReplaceHook()
+
+            // 3. Mark live files as modified and replace DB + signatures from stageDir
+            liveFilesModified = true
             walFile.delete()
             shmFile.delete()
             dbFile.parentFile?.mkdirs()
@@ -549,30 +750,42 @@ object BackupHelper {
                 }
             }
 
-            // 3. Rewrite signaturePath values to point to THIS phone's signatures directory
+            // 4. Rewrite signaturePath values to point to THIS phone's signatures directory
             rewriteSignaturePaths(dbFile, targetSigDir)
 
             // Optional test hook to inject failure after Room closed & live files modified
             onBeforeVerifyHook()
 
-            // 4. Verify integrity after rewriting paths
+            // 5. Verify integrity of restored DB AND every restored signature file size/count
             check(verifySqliteIntegrity(dbFile)) { "Restored database failed integrity check" }
+            val actualRestoredSigs = collectSignatureSizes(targetSigDir)
+            check(actualRestoredSigs == stagedSigManifest) {
+                "Restored signatures did not match staged backup"
+            }
 
-            // 5. Remove any unfinished session draft so old talk is never kept after restore
+            // 6. Remove any unfinished session draft so old talk is never kept after restore
             runCatching { File(context.filesDir, "active_session_draft.json").delete() }
 
             safeToDeleteRollback = true
             Result.success(RestoreCommitResult(restoredSettings = inspection.restoredSettings))
         } catch (err: Throwable) {
-            if (closedLiveDb) {
-                val recovered = restoreFromRollbackDir(rollbackDir, dbFile, walFile, shmFile, targetSigDir)
-                if (recovered) {
+            if (!liveFilesModified) {
+                // Live files were never touched — do NOT overwrite them from rollbackDir!
+                safeToDeleteRollback = true
+                Result.failure(err)
+            } else {
+                val recoveredAndVerified = restoreFromRollbackDir(rollbackDir, dbFile, walFile, shmFile, targetSigDir)
+                if (recoveredAndVerified) {
                     safeToDeleteRollback = true
                 }
-            } else {
-                safeToDeleteRollback = true
+                Result.failure(
+                    RestoreRollbackException(
+                        verified = recoveredAndVerified,
+                        liveFilesModified = true,
+                        cause = err,
+                    ),
+                )
             }
-            Result.failure(err)
         } finally {
             if (safeToDeleteRollback) {
                 runCatching { markerFile.delete() }
@@ -584,7 +797,7 @@ object BackupHelper {
 
     /**
      * Finishes recovering a previous interrupted restore on app startup before Room opens.
-     * Never deletes rollbackDir unless recovered database passes integrity verification.
+     * Never deletes rollbackDir unless BOTH recovered database AND signatures pass verification.
      */
     fun recoverIncompleteRestoreIfNeeded(context: Context): Boolean {
         val markerFile = File(context.filesDir, ROLLBACK_MARKER_FILE)
@@ -623,17 +836,39 @@ object BackupHelper {
         val rollbackWal = File(rollbackDir, "obra_segura.db-wal")
         val rollbackShm = File(rollbackDir, "obra_segura.db-shm")
         val rollbackSig = File(rollbackDir, "signatures")
+        val manifestFile = File(rollbackDir, ROLLBACK_MANIFEST_FILE)
         if (!rollbackDb.exists()) return false
+
+        val expectedManifest = if (manifestFile.exists()) {
+            RollbackManifest.fromJson(manifestFile.readText(Charsets.UTF_8))
+        } else {
+            RollbackManifest(
+                hasDb = rollbackDb.exists(),
+                dbSize = if (rollbackDb.exists()) rollbackDb.length() else -1L,
+                walSize = if (rollbackWal.exists()) rollbackWal.length() else -1L,
+                shmSize = if (rollbackShm.exists()) rollbackShm.length() else -1L,
+                signatures = collectSignatureSizes(rollbackSig),
+            )
+        }
+
+        // First verify the rollback source itself hasn't been damaged
+        if (!verifyDirectoryMatchesManifest(rollbackDb, rollbackWal, rollbackShm, rollbackSig, expectedManifest)) {
+            return false
+        }
 
         dbFile.parentFile?.mkdirs()
         rollbackDb.copyTo(dbFile, overwrite = true)
         if (rollbackWal.exists()) rollbackWal.copyTo(walFile, overwrite = true) else walFile.delete()
         if (rollbackShm.exists()) rollbackShm.copyTo(shmFile, overwrite = true) else shmFile.delete()
+        targetSigDir.deleteRecursively()
         if (rollbackSig.exists()) {
-            targetSigDir.deleteRecursively()
             rollbackSig.copyRecursively(targetSigDir, overwrite = true)
+        } else {
+            targetSigDir.mkdirs()
         }
-        verifySqliteIntegrity(dbFile)
+
+        // Verify BOTH database integrity AND every signature file size/count after restoring rollback
+        verifyDirectoryMatchesManifest(dbFile, walFile, shmFile, targetSigDir, expectedManifest)
     }.getOrDefault(false)
 
     internal fun verifySqliteIntegrity(dbFile: File): Boolean {

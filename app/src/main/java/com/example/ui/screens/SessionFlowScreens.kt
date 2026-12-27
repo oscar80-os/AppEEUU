@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -77,6 +76,7 @@ import com.example.data.model.ParticipantStatus
 import com.example.ui.ActiveParticipantEntry
 import com.example.ui.ActiveSessionDraft
 import com.example.ui.components.LegalDisclaimerCard
+import com.example.ui.components.LocalizedAlertDialog
 import com.example.ui.components.PrimaryNavyButton
 import com.example.ui.components.PrimaryOrangeButton
 import com.example.ui.components.SecondaryOutlinedButton
@@ -211,7 +211,7 @@ fun SessionSetupScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 56.dp)
                                 .testTag("session_select_all_button"),
                         ) {
                             Text(stringResource(R.string.session_select_all))
@@ -222,7 +222,7 @@ fun SessionSetupScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 56.dp)
                                 .testTag("session_clear_all_button"),
                         ) {
                             Text(stringResource(R.string.session_clear_all))
@@ -390,7 +390,7 @@ fun WorkerHandoffScreen(
                                 label = { Text(stringResource(R.string.lang_short_es)) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 52.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("handoff_lang_es"),
                             )
                             FilterChip(
@@ -399,7 +399,7 @@ fun WorkerHandoffScreen(
                                 label = { Text(stringResource(R.string.lang_short_en)) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 52.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("handoff_lang_en"),
                             )
                         }
@@ -805,7 +805,7 @@ fun PdfLanguageDialog(
     var chosenLang by remember(defaultLanguage) {
         mutableStateOf(if (defaultLanguage == "en") "en" else "es")
     }
-    AlertDialog(
+    LocalizedAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pdf_lang_dialog_title)) },
         text = {
@@ -824,7 +824,7 @@ fun PdfLanguageDialog(
                         label = { Text(stringResource(R.string.lang_short_es)) },
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = 56.dp)
                             .testTag("pdf_lang_es"),
                     )
                     FilterChip(
@@ -833,7 +833,7 @@ fun PdfLanguageDialog(
                         label = { Text(stringResource(R.string.lang_short_en)) },
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = 56.dp)
                             .testTag("pdf_lang_en"),
                     )
                 }
@@ -843,7 +843,7 @@ fun PdfLanguageDialog(
             TextButton(
                 onClick = { onConfirm(chosenLang) },
                 modifier = Modifier
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("pdf_lang_confirm_button"),
             ) {
                 Text(stringResource(R.string.action_continue))
@@ -852,7 +852,7 @@ fun PdfLanguageDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 52.dp),
+                modifier = Modifier.heightIn(min = 56.dp),
             ) {
                 Text(stringResource(R.string.action_cancel))
             }

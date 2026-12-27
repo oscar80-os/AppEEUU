@@ -25,6 +25,9 @@ interface WorkerDao {
     @Query("UPDATE workers SET isArchived = :archived WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean)
 
+    @Query("DELETE FROM workers WHERE id = :id AND isArchived = 1")
+    suspend fun deleteArchivedById(id: Long): Int
+
     @Query("DELETE FROM workers")
     suspend fun deleteAll()
 }
@@ -59,6 +62,18 @@ interface TrainingSessionDao {
         insertParticipants(participantsBuilder(sessionId))
         return sessionId
     }
+
+    @Query("SELECT signaturePath FROM session_participants WHERE workerId = :workerId AND signaturePath != ''")
+    suspend fun getSignaturePathsForWorker(workerId: Long): List<String>
+
+    @Query("DELETE FROM session_participants WHERE workerId = :workerId")
+    suspend fun deleteParticipantsForWorker(workerId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM session_participants WHERE signaturePath = :path")
+    suspend fun countParticipantsUsingSignature(path: String): Int
+
+    @Query("SELECT COUNT(*) FROM training_records WHERE signaturePath = :path")
+    suspend fun countLegacyRecordsUsingSignature(path: String): Int
 
     @Query("DELETE FROM session_participants")
     suspend fun deleteAllParticipants()

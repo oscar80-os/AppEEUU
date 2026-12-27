@@ -72,6 +72,28 @@ class ObraSeguraRepository(
         workerDao.setArchived(workerId, archived)
     }
 
+    /**
+     * Permanently deletes an archived worker, their session_participants rows, and any
+     * signature PNG files that are not referenced by any remaining participant or legacy record.
+     * Never deletes sessions or other participants' data.
+     */
+    suspend fun deleteArchivedWorker(workerId: Long): Boolean = withContext(Dispatchers.IO) {
+        val sigPaths = sessionDao.getSignaturePathsForWorker(workerId).distinct()
+        val deletedWorkers = workerDao.deleteArchivedById(workerId)
+        if (deletedWorkers == 0) return@withContext false
+        sessionDao.deleteParticipantsForWorker(workerId)
+        sigPaths.forEach { path ->
+            val usedByParticipant = sessionDao.countParticipantsUsingSignature(path) > 0
+            val usedByLegacy = runCatching {
+                sessionDao.countLegacyRecordsUsingSignature(path) > 0
+            }.getOrDefault(false)
+            if (!usedByParticipant && !usedByLegacy) {
+                runCatching { File(path).delete() }
+            }
+        }
+        true
+    }
+
     suspend fun saveSignaturePng(bitmap: Bitmap, tag: String): String =
         withContext(Dispatchers.IO) {
             val dir = File(context.filesDir, "signatures").apply { mkdirs() }

@@ -21,7 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -305,7 +305,7 @@ fun PinGateScreen(
         val lenErr = stringResource(R.string.onboarding_pin_error)
         val misErr = stringResource(R.string.settings_pin_mismatch)
 
-        AlertDialog(
+        LocalizedAlertDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.settings_pin_new_label)) },
             text = {
@@ -343,6 +343,7 @@ fun PinGateScreen(
                             }
                         }
                     },
+                    modifier = Modifier.heightIn(min = 56.dp),
                 ) { Text(stringResource(if (isVerifying) R.string.pin_gate_verifying else R.string.action_save)) }
             },
         )
@@ -355,7 +356,7 @@ fun PinGateScreen(
         val invalidMsg = stringResource(R.string.recovery_invalid)
         val lenErr = stringResource(R.string.onboarding_pin_error)
 
-        AlertDialog(
+        LocalizedAlertDialog(
             onDismissRequest = { showRecoveryDialog = false },
             title = { Text(stringResource(R.string.recovery_enter_title)) },
             text = {
@@ -395,12 +396,14 @@ fun PinGateScreen(
                             }
                         }
                     },
+                    modifier = Modifier.heightIn(min = 56.dp),
                 ) { Text(stringResource(if (isVerifying) R.string.pin_gate_verifying else R.string.action_save)) }
             },
             dismissButton = {
                 TextButton(
                     enabled = !isVerifying,
                     onClick = { showRecoveryDialog = false },
+                    modifier = Modifier.heightIn(min = 56.dp),
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -421,7 +424,7 @@ fun RecoveryCodeOnceDialog(
     code: String,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    LocalizedAlertDialog(
         onDismissRequest = {},
         title = { Text(stringResource(R.string.recovery_title)) },
         text = {

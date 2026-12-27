@@ -4,12 +4,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -50,6 +52,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -143,47 +147,60 @@ fun LessonScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(innerPadding),
         ) {
+            val isCompactHeight = maxHeight < 520.dp
+            val outerModifier = if (isCompactHeight) {
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            } else {
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            }
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .widthIn(max = 600.dp),
+                modifier = outerModifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                LinearProgressIndicator(
-                    progress = {
-                        if (course.cards.isEmpty()) 0f
-                        else (pagerState.currentPage + 1).toFloat() / course.cards.size
+                Column(
+                    modifier = if (isCompactHeight) {
+                        Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 680.dp)
+                    } else {
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .widthIn(max = 600.dp)
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(50)),
-                    color = MaterialTheme.colorScheme.secondary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
+                ) {
+                    LinearProgressIndicator(
+                        progress = {
+                            if (course.cards.isEmpty()) 0f
+                            else (pagerState.currentPage + 1).toFloat() / course.cards.size
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(50)),
+                        color = MaterialTheme.colorScheme.secondary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
 
-                if (course.isDraft) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    DraftNoticeBanner(text = course.draftNotice.get(languageCode))
-                }
+                    if (course.isDraft) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        DraftNoticeBanner(text = course.draftNotice.get(languageCode))
+                    }
 
-                // Always-visible audio controls pinned at top of lesson screen
-                if (course.cards.isNotEmpty()) {
-                    val activeCard = course.cards[pagerState.currentPage]
-                    Spacer(modifier = Modifier.height(10.dp))
-                    PrimaryNavyButton(
-                        text = stringResource(
-                            if (isSpeaking) R.string.lesson_stop else R.string.lesson_listen,
-                        ),
-                        icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                        onClick = {
+                    // Always-visible audio controls (compact single row on short/landscape viewports)
+                    if (course.cards.isNotEmpty()) {
+                        val activeCard = course.cards[pagerState.currentPage]
+                        val speakAction = {
                             if (isSpeaking) {
                                 ttsController.stop()
                             } else {
@@ -192,44 +209,100 @@ fun LessonScreen(
                                 val ok = ttsController.speak(spoken, languageCode)
                                 showTtsError = !ok
                             }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (isCompactHeight) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PrimaryNavyButton(
+                                    text = stringResource(
+                                        if (isSpeaking) R.string.lesson_stop else R.string.lesson_listen,
+                                    ),
+                                    icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                                    onClick = speakAction,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "lesson_tts_button",
+                                )
+                                val autoReadLabel = stringResource(R.string.lesson_auto_read)
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 56.dp)
+                                        .widthIn(min = 56.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Switch(
+                                        checked = autoReadEnabled,
+                                        onCheckedChange = onAutoReadChange,
+                                        modifier = Modifier
+                                            .semantics { contentDescription = autoReadLabel }
+                                            .testTag("lesson_auto_read_switch"),
+                                    )
+                                }
+                            }
+                        } else {
+                            PrimaryNavyButton(
+                                text = stringResource(
+                                    if (isSpeaking) R.string.lesson_stop else R.string.lesson_listen,
+                                ),
+                                icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                                onClick = speakAction,
+                                testTag = "lesson_tts_button",
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.lesson_auto_read),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 56.dp)
+                                        .widthIn(min = 56.dp),
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) {
+                                    Switch(
+                                        checked = autoReadEnabled,
+                                        onCheckedChange = onAutoReadChange,
+                                        modifier = Modifier.testTag("lesson_auto_read_switch"),
+                                    )
+                                }
+                            }
+                        }
+                        if (showTtsError || !ttsAvailable) {
+                            Text(
+                                text = stringResource(R.string.lesson_tts_unavailable),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = if (isCompactHeight) {
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 260.dp)
+                        } else {
+                            Modifier
+                                .weight(1f)
+                                .heightIn(min = 220.dp)
                         },
-                        testTag = "lesson_tts_button",
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.lesson_auto_read),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Switch(
-                            checked = autoReadEnabled,
-                            onCheckedChange = onAutoReadChange,
-                            modifier = Modifier.testTag("lesson_auto_read_switch"),
-                        )
-                    }
-                    if (showTtsError || !ttsAvailable) {
-                        Text(
-                            text = stringResource(R.string.lesson_tts_unavailable),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.weight(1f),
-                    pageSpacing = 12.dp,
-                ) { pageIndex ->
+                        pageSpacing = 12.dp,
+                    ) { pageIndex ->
                     val card = course.cards[pageIndex]
                     Surface(
                         modifier = Modifier.fillMaxSize(),
@@ -342,6 +415,7 @@ fun LessonScreen(
                     }
                 }
             }
+        }
         }
     }
 }

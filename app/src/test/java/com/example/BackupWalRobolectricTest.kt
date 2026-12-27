@@ -17,6 +17,8 @@ import com.example.data.model.FontSizeOption
 import com.example.data.model.ParticipantStatus
 import com.example.util.BackupHelper
 import com.example.util.BackupLimitExceededException
+import com.example.util.InsufficientStorageException
+import com.example.util.RestoreRollbackException
 import com.example.util.SecurityCrypto
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
@@ -775,6 +777,292 @@ class BackupWalRobolectricTest {
             sizeLimitThrown = true
         }
         assertTrue("ZIP exceeding maxEntryBytes must throw BackupLimitExceededException", sizeLimitThrown)
+    }
+
+    @Test
+    fun insufficientStorage_abortsRestoreBeforeTouchingLiveDataAndSignatures() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "test_no_space_restore.db"
+        val sigDir = File(context.cacheDir, "no_space_sigs").apply {
+            deleteRecursively(); mkdirs()
+        }
+        val backupFile = File(context.cacheDir, "no_space_backup.obraseg").apply { delete() }
+        val marker = File(context.filesDir, "pending_restore_rollback.txt").apply { delete() }
+        context.deleteDatabase(dbName)
+
+        val db = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val w1 = db.workerDao().insert(WorkerEntity(fullName = "Backup Worker", trade = "Construcción"))
+            val sigBackup = writeTestSignature(File(sigDir, "sig_backup.png"))
+            val backupBytesOriginal = sigBackup.readBytes()
+            val s1 = db.trainingSessionDao().insertSession(
+                TrainingSessionEntity(
+                    sessionUuid = "no-space-s1",
+                    courseId = "falls",
+                    courseTitleEs = "Caídas",
+                    courseTitleEn = "Falls",
+                    courseVersion = "",
+                    courseWasDraft = true,
+                    companyName = "Obra Test",
+                    supervisorName = "Sup",
+                    jobSite = "Site A",
+                    talkLanguage = "es",
+                    isLegacyGroup = false,
+                    createdAtMillis = 1710000000000L,
+                ),
+            )
+            db.trainingSessionDao().insertParticipants(
+                listOf(
+                    SessionParticipantEntity(
+                        sessionId = s1,
+                        workerId = w1,
+                        workerName = "Backup Worker",
+                        workerTrade = "Construcción",
+                        correctAnswers = 5,
+                        totalQuestions = 5,
+                        scorePercent = 100,
+                        status = ParticipantStatus.PASSED.dbValue,
+                        signaturePath = sigBackup.absolutePath,
+                        signedAtMillis = 1710000001000L,
+                    ),
+                ),
+            )
+            BackupHelper.createEncryptedBackupToFile(
+                context = context,
+                roomDb = db,
+                dbFile = context.getDatabasePath(dbName),
+                sigDir = sigDir,
+                destFile = backupFile,
+                password = "SpacePassword1",
+            ).getOrThrow()
+
+            // Modify live data and add a distinct live signature
+            db.workerDao().insert(WorkerEntity(fullName = "Live Extra Worker", trade = "Pintura"))
+            val sigLive = writeTestSignature(File(sigDir, "sig_live_only.png"))
+            val liveSigBytes = sigLive.readBytes()
+
+            val inspection = BackupHelper.inspectBackupBytes(context, backupFile.readBytes(), "SpacePassword1")
+            val result = BackupHelper.commitStagedRestore(
+                context = context,
+                inspection = inspection,
+                databaseName = dbName,
+                targetSigDir = sigDir,
+                closeRoom = { db.close() },
+                availableBytesProvider = { 1024L },
+            )
+            assertTrue(result.isFailure)
+            assertTrue(
+                "Expected InsufficientStorageException, got ${result.exceptionOrNull()}",
+                result.exceptionOrNull() is InsufficientStorageException,
+            )
+            assertFalse("No rollback marker should be written when space is insufficient", marker.exists())
+            assertEquals(2, db.workerDao().observeAll().first().size)
+            assertTrue(sigBackup.exists() && sigBackup.readBytes().contentEquals(backupBytesOriginal))
+            assertTrue(sigLive.exists() && sigLive.readBytes().contentEquals(liveSigBytes))
+        } finally {
+            runCatching { db.close() }
+            marker.delete()
+            context.deleteDatabase(dbName)
+            sigDir.deleteRecursively()
+            backupFile.delete()
+        }
+    }
+
+    @Test
+    fun failureBeforeReplaceHook_doesNotOverwriteLiveDataFromRollback() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "test_pre_replace_fail.db"
+        val sigDir = File(context.cacheDir, "pre_replace_sigs").apply {
+            deleteRecursively(); mkdirs()
+        }
+        val backupFile = File(context.cacheDir, "pre_replace_backup.obraseg").apply { delete() }
+        val marker = File(context.filesDir, "pending_restore_rollback.txt").apply { delete() }
+        context.deleteDatabase(dbName)
+
+        val db1 = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            db1.workerDao().insert(WorkerEntity(fullName = "Old Backup Worker", trade = "Limpieza"))
+            BackupHelper.createEncryptedBackupToFile(
+                context = context,
+                roomDb = db1,
+                dbFile = context.getDatabasePath(dbName),
+                sigDir = sigDir,
+                destFile = backupFile,
+                password = "PreReplacePass1",
+            ).getOrThrow()
+
+            // Live data differs from backup
+            db1.workerDao().insert(WorkerEntity(fullName = "Current Live Worker", trade = "Jardinería"))
+            val liveSig = writeTestSignature(File(sigDir, "sig_current_live.png"))
+            val liveSigBytes = liveSig.readBytes()
+
+            val inspection = BackupHelper.inspectBackupBytes(context, backupFile.readBytes(), "PreReplacePass1")
+            val result = BackupHelper.commitStagedRestore(
+                context = context,
+                inspection = inspection,
+                databaseName = dbName,
+                targetSigDir = sigDir,
+                closeRoom = { db1.close() },
+                onBeforeReplaceHook = { throw IllegalStateException("Failure before touching live files") },
+            )
+            assertTrue(result.isFailure)
+            assertFalse(
+                "Pre-replace failure must not wrap as RestoreRollbackException",
+                result.exceptionOrNull() is RestoreRollbackException,
+            )
+            assertFalse("Rollback marker must be deleted on pre-replace failure", marker.exists())
+
+            val db2 = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+                .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+                .allowMainThreadQueries()
+                .build()
+            try {
+                val names = db2.workerDao().observeAll().first().map { it.fullName }.toSet()
+                assertEquals(setOf("Old Backup Worker", "Current Live Worker"), names)
+                assertTrue(liveSig.exists() && liveSig.readBytes().contentEquals(liveSigBytes))
+            } finally {
+                db2.close()
+            }
+        } finally {
+            runCatching { db1.close() }
+            marker.delete()
+            context.deleteDatabase(dbName)
+            sigDir.deleteRecursively()
+            backupFile.delete()
+        }
+    }
+
+    @Test
+    fun failureDuringRestore_withCorruptedRollbackSignature_keepsMarkerAndReportsUnverified() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "test_corrupt_rollback_sig.db"
+        val sigDir = File(context.cacheDir, "corrupt_rb_sigs").apply {
+            deleteRecursively(); mkdirs()
+        }
+        val backupFile = File(context.cacheDir, "corrupt_rb_backup.obraseg").apply { delete() }
+        val marker = File(context.filesDir, "pending_restore_rollback.txt").apply { delete() }
+        context.filesDir.listFiles { f -> f.isDirectory && f.name.startsWith("rollback_") }
+            ?.forEach { it.deleteRecursively() }
+        context.deleteDatabase(dbName)
+
+        val db1 = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .allowMainThreadQueries()
+            .build()
+        var corruptedRollbackDir: File? = null
+        try {
+            db1.workerDao().insert(WorkerEntity(fullName = "Backup Alpha", trade = "Construcción"))
+            val sigA = writeTestSignature(File(sigDir, "sig_alpha.png"))
+            BackupHelper.createEncryptedBackupToFile(
+                context = context,
+                roomDb = db1,
+                dbFile = context.getDatabasePath(dbName),
+                sigDir = sigDir,
+                destFile = backupFile,
+                password = "RollbackSigPass1",
+            ).getOrThrow()
+
+            // Add live signature before restore so rollback directory contains it
+            writeTestSignature(File(sigDir, "sig_live_rb.png"))
+            db1.workerDao().insert(WorkerEntity(fullName = "Live Beta", trade = "Pintura"))
+
+            val inspection = BackupHelper.inspectBackupBytes(context, backupFile.readBytes(), "RollbackSigPass1")
+            val result = BackupHelper.commitStagedRestore(
+                context = context,
+                inspection = inspection,
+                databaseName = dbName,
+                targetSigDir = sigDir,
+                closeRoom = { db1.close() },
+                onBeforeVerifyHook = {
+                    // Simulate corruption of a signature file inside rollbackDir while liveFilesModified == true
+                    val rbDir = context.filesDir.listFiles { f -> f.isDirectory && f.name.startsWith("rollback_") }
+                        ?.maxByOrNull { it.lastModified() }
+                    corruptedRollbackDir = rbDir
+                    val rbSig = File(rbDir, "signatures/sig_live_rb.png")
+                    rbSig.writeBytes(ByteArray(3) { 0x11 })
+                    throw IllegalStateException("Simulated failure during live replacement")
+                },
+            )
+            assertTrue(result.isFailure)
+            val rbErr = result.exceptionOrNull() as? RestoreRollbackException
+            assertTrue("Expected RestoreRollbackException, got ${result.exceptionOrNull()}", rbErr != null)
+            assertTrue("liveFilesModified must be true", rbErr!!.liveFilesModified)
+            assertFalse("verified must be false when rollback signature is corrupted", rbErr.verified)
+            assertTrue("Rollback marker must remain when recovery is unverified", marker.exists())
+            assertTrue("Rollback directory must remain when recovery is unverified", corruptedRollbackDir?.exists() == true)
+            assertTrue("Signature in live dir must still be intact checkable", sigA.exists())
+        } finally {
+            runCatching { db1.close() }
+            marker.delete()
+            corruptedRollbackDir?.deleteRecursively()
+            context.deleteDatabase(dbName)
+            sigDir.deleteRecursively()
+            backupFile.delete()
+        }
+    }
+
+    @Test
+    fun cancelOrFailureOnExistingNonEmptyBackupFile_preservesOriginalBytes() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "test_preserve_existing_backup.db"
+        val sigDir = File(context.cacheDir, "preserve_backup_sigs").apply {
+            deleteRecursively(); mkdirs()
+        }
+        val existingFile = File(context.cacheDir, "existing_real_backup.obraseg")
+        val sentinelBytes = "EXISTING-ENCRYPTED-BACKUP-CONTENT-DO-NOT-DELETE".toByteArray(Charsets.UTF_8)
+        existingFile.writeBytes(sentinelBytes)
+        context.deleteDatabase(dbName)
+
+        val db = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertTrue(
+                "uriHasExistingContent must detect non-empty file",
+                BackupHelper.uriHasExistingContent(context, Uri.fromFile(existingFile)),
+            )
+
+            // Fail via short password (before write starts) -> original file MUST stay untouched
+            val failedFile = BackupHelper.createEncryptedBackupToFile(
+                context = context,
+                roomDb = db,
+                dbFile = context.getDatabasePath(dbName),
+                sigDir = sigDir,
+                destFile = existingFile,
+                password = "short",
+            )
+            assertTrue(failedFile.isFailure)
+            assertTrue("Existing non-empty file must NOT be deleted on failure", existingFile.exists())
+            assertTrue(
+                "Existing non-empty file bytes must remain unchanged",
+                existingFile.readBytes().contentEquals(sentinelBytes),
+            )
+
+            // Simulate createEncryptedBackup failing before write with deleteDestOnFailure = false
+            // (matches ViewModel setting pendingCreateCanDelete = !uriHasExistingContent)
+            val canDelete = !BackupHelper.uriHasExistingContent(context, Uri.fromFile(existingFile))
+            assertFalse("ViewModel must mark existing non-empty file as non-deletable", canDelete)
+            val failedUri = BackupHelper.createEncryptedBackup(
+                context = context,
+                destUri = Uri.fromFile(existingFile),
+                password = "short",
+                deleteDestOnFailure = canDelete,
+            )
+            assertTrue(failedUri.isFailure)
+            assertTrue(existingFile.exists())
+            assertTrue(existingFile.readBytes().contentEquals(sentinelBytes))
+        } finally {
+            db.close()
+            context.deleteDatabase(dbName)
+            sigDir.deleteRecursively()
+            existingFile.delete()
+        }
     }
 
     private fun writeTestSignature(file: File): File {

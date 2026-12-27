@@ -27,16 +27,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PendingActions
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Unarchive
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -56,11 +58,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.SessionWithParticipants
 import com.example.data.local.WorkerEntity
 import com.example.data.model.Course
+import com.example.ui.components.LocalizedAlertDialog
 import com.example.ui.components.PrimaryOrangeButton
 import com.example.ui.theme.ObraSeguraTokens
 import com.example.util.LocaleHelper
@@ -77,6 +82,8 @@ fun TeamScreen(
     onUpdateWorker: (worker: WorkerEntity, fullName: String, trade: String) -> Unit,
     onSetArchived: (workerId: Long, archived: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    isVerifyingPin: Boolean = false,
+    onDeleteArchivedWorkerWithPin: (workerId: Long, currentPin: String, onResult: (Boolean) -> Unit) -> Unit = { _, _, cb -> cb(false) },
 ) {
     val activeWorkers = remember(allWorkers) { allWorkers.filter { !it.isArchived } }
     val archivedWorkers = remember(allWorkers) { allWorkers.filter { it.isArchived } }
@@ -84,6 +91,8 @@ fun TeamScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingWorker by remember { mutableStateOf<WorkerEntity?>(null) }
     var detailWorker by remember { mutableStateOf<WorkerEntity?>(null) }
+    var deletingWorker by remember { mutableStateOf<WorkerEntity?>(null) }
+    var deletedNotice by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
 
     val displayed = if (selectedTab == 0) activeWorkers else archivedWorkers
@@ -175,6 +184,14 @@ fun TeamScreen(
                         modifier = Modifier
                             .heightIn(min = 56.dp)
                             .testTag("team_tab_archived"),
+                    )
+                }
+
+                if (deletedNotice) {
+                    Text(
+                        text = stringResource(R.string.team_delete_done),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = ObraSeguraTokens.colors.success,
                     )
                 }
             }
@@ -356,6 +373,35 @@ fun TeamScreen(
                                 }
                             }
                         }
+
+                        if (worker.isArchived) {
+                            OutlinedButton(
+                                onClick = {
+                                    deletedNotice = false
+                                    deletingWorker = worker
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .testTag("worker_delete_permanent_${worker.id}"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error,
+                                ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteForever,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.team_delete_permanent),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -399,7 +445,7 @@ fun TeamScreen(
                 reminderDays = reminderDays,
             )
         }
-        AlertDialog(
+        LocalizedAlertDialog(
             onDismissRequest = { detailWorker = null },
             title = {
                 Column {
@@ -550,6 +596,24 @@ fun TeamScreen(
             },
         )
     }
+
+    deletingWorker?.let { worker ->
+        DeleteArchivedWorkerPinDialog(
+            workerName = worker.fullName,
+            isVerifying = isVerifyingPin,
+            onDismiss = { if (!isVerifyingPin) deletingWorker = null },
+            onConfirmPin = { pin, onWrongPin ->
+                onDeleteArchivedWorkerWithPin(worker.id, pin) { ok ->
+                    if (ok) {
+                        deletingWorker = null
+                        deletedNotice = true
+                    } else {
+                        onWrongPin()
+                    }
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -574,7 +638,7 @@ fun WorkerEditorDialog(
         stringResource(R.string.team_trade_general),
     )
 
-    AlertDialog(
+    LocalizedAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -635,7 +699,7 @@ fun WorkerEditorDialog(
                                 showTradeError = false
                             },
                             label = { Text(suggestion) },
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = 56.dp),
                         )
                     }
                 }
@@ -669,6 +733,84 @@ fun WorkerEditorDialog(
         },
         dismissButton = {
             TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 56.dp),
+            ) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+fun DeleteArchivedWorkerPinDialog(
+    workerName: String,
+    isVerifying: Boolean,
+    onDismiss: () -> Unit,
+    onConfirmPin: (String, onWrongPin: () -> Unit) -> Unit,
+) {
+    var currentPin by remember { mutableStateOf("") }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    val wrongPinErr = stringResource(R.string.settings_pin_wrong_current)
+
+    LocalizedAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.team_delete_dialog_title, workerName)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.team_delete_dialog_body))
+                OutlinedTextField(
+                    value = currentPin,
+                    onValueChange = {
+                        if (it.length <= 6 && it.all(Char::isDigit)) {
+                            currentPin = it
+                            errorText = null
+                        }
+                    },
+                    label = { Text(stringResource(R.string.settings_pin_current_label)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("team_delete_pin_input"),
+                )
+                errorText?.let { msg ->
+                    Text(
+                        text = msg,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !isVerifying,
+                onClick = {
+                    if (currentPin.length < 4) {
+                        errorText = wrongPinErr
+                    } else {
+                        onConfirmPin(currentPin) { errorText = wrongPinErr }
+                    }
+                },
+                modifier = Modifier
+                    .heightIn(min = 56.dp)
+                    .testTag("team_delete_confirm_button"),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (isVerifying) R.string.pin_gate_verifying
+                        else R.string.team_delete_confirm_button,
+                    ),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                enabled = !isVerifying,
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 56.dp),
             ) {

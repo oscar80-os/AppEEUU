@@ -4,12 +4,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -52,6 +54,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -168,80 +172,128 @@ fun QuizScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Always-visible Listen bar pinned above scrolling question & options
-            if (!showSummary && questions.isNotEmpty()) {
-                val activeQuestion = questions[questionIndex]
-                val activeShuffled = shuffledList[questionIndex]
-                val activeOptions = if (languageCode == "en") activeShuffled.displayOptionsEn else activeShuffled.displayOptionsEs
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 600.dp)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    PrimaryNavyButton(
-                        text = stringResource(
-                            if (isSpeaking) R.string.lesson_stop else R.string.quiz_listen_question,
-                        ),
-                        icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                        onClick = {
-                            if (isSpeaking) {
-                                ttsController.stop()
-                            } else {
-                                val readText = buildString {
-                                    append(activeQuestion.prompt.get(languageCode))
-                                    append(". ")
-                                    activeOptions.forEachIndexed { idx, opt ->
-                                        append("${'A' + idx}: $opt. ")
-                                    }
-                                }
-                                val ok = ttsController.speak(readText, languageCode)
-                                showTtsError = !ok
-                            }
-                        },
-                        testTag = "quiz_tts_question_button",
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.lesson_auto_read),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Switch(
-                            checked = autoReadEnabled,
-                            onCheckedChange = onAutoReadChange,
-                            modifier = Modifier.testTag("quiz_auto_read_switch"),
-                        )
-                    }
-                    if (showTtsError || !ttsAvailable) {
-                        Text(
-                            text = stringResource(R.string.lesson_tts_unavailable),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-
+            val isCompactHeight = maxHeight < 520.dp
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // Always-visible Listen bar pinned above scrolling question & options (compact row on short/landscape screens)
+                if (!showSummary && questions.isNotEmpty()) {
+                    val activeQuestion = questions[questionIndex]
+                    val activeShuffled = shuffledList[questionIndex]
+                    val activeOptions = if (languageCode == "en") activeShuffled.displayOptionsEn else activeShuffled.displayOptionsEs
+                    val speakAction = {
+                        if (isSpeaking) {
+                            ttsController.stop()
+                        } else {
+                            val readText = buildString {
+                                append(activeQuestion.prompt.get(languageCode))
+                                append(". ")
+                                activeOptions.forEachIndexed { idx, opt ->
+                                    append("${'A' + idx}: $opt. ")
+                                }
+                            }
+                            val ok = ttsController.speak(readText, languageCode)
+                            showTtsError = !ok
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = if (isCompactHeight) 680.dp else 600.dp)
+                            .padding(horizontal = 16.dp, vertical = if (isCompactHeight) 6.dp else 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (isCompactHeight) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PrimaryNavyButton(
+                                    text = stringResource(
+                                        if (isSpeaking) R.string.lesson_stop else R.string.quiz_listen_question,
+                                    ),
+                                    icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                                    onClick = speakAction,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "quiz_tts_question_button",
+                                )
+                                val autoReadLabel = stringResource(R.string.lesson_auto_read)
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 56.dp)
+                                        .widthIn(min = 56.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Switch(
+                                        checked = autoReadEnabled,
+                                        onCheckedChange = onAutoReadChange,
+                                        modifier = Modifier
+                                            .semantics { contentDescription = autoReadLabel }
+                                            .testTag("quiz_auto_read_switch"),
+                                    )
+                                }
+                            }
+                        } else {
+                            PrimaryNavyButton(
+                                text = stringResource(
+                                    if (isSpeaking) R.string.lesson_stop else R.string.quiz_listen_question,
+                                ),
+                                icon = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                                onClick = speakAction,
+                                testTag = "quiz_tts_question_button",
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.lesson_auto_read),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 56.dp)
+                                        .widthIn(min = 56.dp),
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) {
+                                    Switch(
+                                        checked = autoReadEnabled,
+                                        onCheckedChange = onAutoReadChange,
+                                        modifier = Modifier.testTag("quiz_auto_read_switch"),
+                                    )
+                                }
+                            }
+                        }
+                        if (showTtsError || !ttsAvailable) {
+                            Text(
+                                text = stringResource(R.string.lesson_tts_unavailable),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -491,6 +543,7 @@ fun QuizScreen(
                 }
                 }
             }
+        }
         }
     }
 }

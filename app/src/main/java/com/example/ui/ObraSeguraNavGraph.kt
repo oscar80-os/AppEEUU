@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +67,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
 import com.example.data.model.ParticipantStatus
+import com.example.ui.components.LocalizedAlertDialog
 import com.example.ui.components.PinGateScreen
 import com.example.ui.components.RecoveryCodeOnceDialog
 import com.example.ui.screens.CoursesScreen
@@ -415,6 +415,10 @@ fun ObraSeguraRoot(
                                 onSetArchived = { id, archived ->
                                     viewModel.setWorkerArchived(id, archived)
                                 },
+                                isVerifyingPin = isVerifyingPin,
+                                onDeleteArchivedWorkerWithPin = { workerId, pin, cb ->
+                                    viewModel.deleteArchivedWorkerWithPin(workerId, pin, cb)
+                                },
                             )
                         } else {
                             PinGateScreen(
@@ -520,26 +524,25 @@ fun ObraSeguraRoot(
                     ) { entry ->
                         val courseId = entry.arguments?.getString("courseId") ?: return@composable
                         val course = viewModel.getCourseFromCache(courseId) ?: return@composable
-                        LocalizedTalkScope(languageCode = effectiveTalkLanguage) {
-                            SessionSetupScreen(
-                                course = course,
-                                languageCode = effectiveTalkLanguage,
-                                activeWorkers = activeWorkers,
-                                onQuickAddWorker = { name, trade, onAdded ->
-                                    viewModel.addWorker(name, trade, onAdded)
-                                },
-                                onStartTurns = { jobSite, selectedWorkers ->
-                                    viewModel.beginSessionDraft(
-                                        courseId = course.id,
-                                        jobSite = jobSite,
-                                        selectedWorkers = selectedWorkers,
-                                        talkLanguage = effectiveTalkLanguage,
-                                    )
-                                    navController.navigate(ObraRoutes.HANDOFF)
-                                },
-                                onBack = { navController.popBackStack() },
-                            )
-                        }
+                        // Attendees screen belongs to the supervisor, so keep supervisor's app language.
+                        SessionSetupScreen(
+                            course = course,
+                            languageCode = settings.languageCode,
+                            activeWorkers = activeWorkers,
+                            onQuickAddWorker = { name, trade, onAdded ->
+                                viewModel.addWorker(name, trade, onAdded)
+                            },
+                            onStartTurns = { jobSite, selectedWorkers ->
+                                viewModel.beginSessionDraft(
+                                    courseId = course.id,
+                                    jobSite = jobSite,
+                                    selectedWorkers = selectedWorkers,
+                                    talkLanguage = effectiveTalkLanguage,
+                                )
+                                navController.navigate(ObraRoutes.HANDOFF)
+                            },
+                            onBack = { navController.popBackStack() },
+                        )
                     }
 
                     composable(ObraRoutes.HANDOFF) {
@@ -669,7 +672,7 @@ fun ObraSeguraRoot(
         val draft = unfinishedDraft
         if (draft != null) {
             val doneCount = draft.participants.count { it.finished }
-            AlertDialog(
+            LocalizedAlertDialog(
                 onDismissRequest = { pendingNewCourseId = null },
                 title = { Text(stringResource(R.string.draft_replace_title)) },
                 text = {
@@ -688,7 +691,9 @@ fun ObraSeguraRoot(
                             val dest = if (draft.allFinished) ObraRoutes.SESSION_SUMMARY else ObraRoutes.HANDOFF
                             navController.navigate(dest)
                         },
-                        modifier = Modifier.testTag("draft_replace_continue_button"),
+                        modifier = Modifier
+                            .heightIn(min = 56.dp)
+                            .testTag("draft_replace_continue_button"),
                     ) {
                         Text(stringResource(R.string.draft_replace_continue))
                     }
@@ -700,7 +705,9 @@ fun ObraSeguraRoot(
                             viewModel.clearSessionDraft()
                             pendingTalkLangCourseId = newCourseId
                         },
-                        modifier = Modifier.testTag("draft_replace_discard_button"),
+                        modifier = Modifier
+                            .heightIn(min = 56.dp)
+                            .testTag("draft_replace_discard_button"),
                     ) {
                         Text(
                             text = stringResource(R.string.draft_replace_discard_start),
@@ -716,7 +723,7 @@ fun ObraSeguraRoot(
 
     pendingTalkLangCourseId?.let { courseId ->
         var chosenLang by remember(courseId) { mutableStateOf(settings.languageCode) }
-        AlertDialog(
+        LocalizedAlertDialog(
             onDismissRequest = { pendingTalkLangCourseId = null },
             title = { Text(stringResource(R.string.talk_lang_dialog_title)) },
             text = {
@@ -735,7 +742,7 @@ fun ObraSeguraRoot(
                             label = { Text(stringResource(R.string.lang_short_es)) },
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 52.dp)
+                                .heightIn(min = 56.dp)
                                 .testTag("talk_lang_es"),
                         )
                         FilterChip(
@@ -744,7 +751,7 @@ fun ObraSeguraRoot(
                             label = { Text(stringResource(R.string.lang_short_en)) },
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 52.dp)
+                                .heightIn(min = 56.dp)
                                 .testTag("talk_lang_en"),
                         )
                     }
@@ -758,7 +765,7 @@ fun ObraSeguraRoot(
                         navController.navigate(ObraRoutes.lesson(courseId))
                     },
                     modifier = Modifier
-                        .heightIn(min = 52.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("talk_lang_confirm_button"),
                 ) {
                     Text(stringResource(R.string.action_start))
@@ -767,7 +774,7 @@ fun ObraSeguraRoot(
             dismissButton = {
                 TextButton(
                     onClick = { pendingTalkLangCourseId = null },
-                    modifier = Modifier.heightIn(min = 52.dp),
+                    modifier = Modifier.heightIn(min = 56.dp),
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }

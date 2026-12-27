@@ -19,6 +19,8 @@ import com.example.data.model.ParticipantStatus
 import com.example.util.BackupHelper
 import com.example.util.BackupInspection
 import com.example.util.BackupLimitExceededException
+import com.example.util.InsufficientStorageException
+import com.example.util.RestoreRollbackException
 import com.example.util.TrainingLogic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,10 +85,12 @@ sealed interface BackupStatus {
     data object TooLarge : BackupStatus
     data object RestoreRecovered : BackupStatus
     data object RestoreUnverified : BackupStatus
+    data object InsufficientStorage : BackupStatus
 }
 
 data class BackupUiState(
     val pendingCreateUri: Uri? = null,
+    val pendingCreateCanDelete: Boolean = false,
     val pendingRestoreUri: Uri? = null,
     val pendingInspection: BackupInspection? = null,
     val busy: Boolean = false,
@@ -523,7 +527,10 @@ class ObraSeguraViewModel(
         if (expired) {
             if (uri != null) {
                 viewModelScope.launch(Dispatchers.IO) {
-                    BackupHelper.deleteUriSafely(getApplication(), uri)
+                    val hasContent = BackupHelper.uriHasExistingContent(getApplication(), uri)
+                    if (!hasContent) {
+                        BackupHelper.deleteUriSafely(getApplication(), uri)
+                    }
                     repository.setPendingCleanupBackupUri(null)
                 }
             }
@@ -531,12 +538,18 @@ class ObraSeguraViewModel(
             return
         }
         if (uri != null) {
-            // Mark destination file for cleanup BEFORE writing starts (never applied to restore URIs)
+            // Only mark newly created/empty destination files for cleanup; never delete pre-existing non-empty files.
+            val canDelete = !BackupHelper.uriHasExistingContent(getApplication(), uri)
             viewModelScope.launch(Dispatchers.IO) {
-                repository.setPendingCleanupBackupUri(uri.toString())
+                repository.setPendingCleanupBackupUri(if (canDelete) uri.toString() else null)
             }
             _backupUiState.update {
-                it.copy(pendingCreateUri = uri, status = null, isError = false)
+                it.copy(
+                    pendingCreateUri = uri,
+                    pendingCreateCanDelete = canDelete,
+                    status = null,
+                    isError = false,
+                )
             }
         }
     }
@@ -559,15 +572,19 @@ class ObraSeguraViewModel(
     fun cancelPendingBackupDialog() {
         abandonPendingCreateUri()
         _backupUiState.update {
-            it.copy(pendingCreateUri = null, pendingRestoreUri = null)
+            it.copy(pendingCreateUri = null, pendingCreateCanDelete = false, pendingRestoreUri = null)
         }
     }
 
     private fun abandonPendingCreateUri() {
-        val createUri = _backupUiState.value.pendingCreateUri ?: return
-        _backupUiState.update { it.copy(pendingCreateUri = null) }
+        val state = _backupUiState.value
+        val createUri = state.pendingCreateUri ?: return
+        val canDelete = state.pendingCreateCanDelete
+        _backupUiState.update { it.copy(pendingCreateUri = null, pendingCreateCanDelete = false) }
         viewModelScope.launch(Dispatchers.IO) {
-            BackupHelper.deleteUriSafely(getApplication(), createUri)
+            if (canDelete) {
+                BackupHelper.deleteUriSafely(getApplication(), createUri)
+            }
             repository.setPendingCleanupBackupUri(null)
         }
     }
@@ -579,19 +596,28 @@ class ObraSeguraViewModel(
     }
 
     fun executeCreateBackup(password: String) {
-        val destUri = _backupUiState.value.pendingCreateUri ?: return
-        if (_backupUiState.value.busy) return
+        val state = _backupUiState.value
+        val destUri = state.pendingCreateUri ?: return
+        val canDeleteOnFailure = state.pendingCreateCanDelete
+        if (state.busy) return
         val currentSettings = settings.value
         _backupUiState.update {
-            it.copy(pendingCreateUri = null, busy = true, status = null, isError = false)
+            it.copy(
+                pendingCreateUri = null,
+                pendingCreateCanDelete = false,
+                busy = true,
+                status = null,
+                isError = false,
+            )
         }
         viewModelScope.launch {
-            repository.setPendingCleanupBackupUri(destUri.toString())
+            repository.setPendingCleanupBackupUri(if (canDeleteOnFailure) destUri.toString() else null)
             BackupHelper.createEncryptedBackup(
                 context = getApplication(),
                 destUri = destUri,
                 password = password,
                 settings = currentSettings,
+                deleteDestOnFailure = canDeleteOnFailure,
             )
                 .onSuccess { summary ->
                     repository.setPendingCleanupBackupUri(null)
@@ -609,7 +635,9 @@ class ObraSeguraViewModel(
                     }
                 }
                 .onFailure {
-                    BackupHelper.deleteUriSafely(getApplication(), destUri)
+                    if (canDeleteOnFailure) {
+                        BackupHelper.deleteUriSafely(getApplication(), destUri)
+                    }
                     repository.setPendingCleanupBackupUri(null)
                     _backupUiState.update {
                         it.copy(
@@ -689,19 +717,33 @@ class ObraSeguraViewModel(
                     }
                     onRestartReady()
                 }
-                .onFailure {
+                .onFailure { err ->
                     val markerFile = File(getApplication<Application>().filesDir, ROLLBACK_MARKER_FILE)
-                    if (!markerFile.exists()) {
-                        // Rollback succeeded & integrity verified: rebuild container and restart cleanly
-                        (getApplication() as? ObraSeguraApp)?.rebuildContainer()
-                        _backupUiState.update {
-                            it.copy(busy = false, isError = true, status = BackupStatus.RestoreRecovered)
+                    when {
+                        err is InsufficientStorageException -> {
+                            _backupUiState.update {
+                                it.copy(busy = false, isError = true, status = BackupStatus.InsufficientStorage)
+                            }
                         }
-                        onRestartReady()
-                    } else {
-                        // Keep rollback marker & directory so next launch retries recovery
-                        _backupUiState.update {
-                            it.copy(busy = false, isError = true, status = BackupStatus.RestoreUnverified)
+                        err is RestoreRollbackException && err.verified && !markerFile.exists() -> {
+                            // Rollback succeeded & BOTH DB + all signatures verified: rebuild container and restart cleanly
+                            (getApplication() as? ObraSeguraApp)?.rebuildContainer()
+                            _backupUiState.update {
+                                it.copy(busy = false, isError = true, status = BackupStatus.RestoreRecovered)
+                            }
+                            onRestartReady()
+                        }
+                        err is RestoreRollbackException -> {
+                            // Rollback was NOT fully verified — keep marker & rollbackDir, do NOT claim recovery
+                            _backupUiState.update {
+                                it.copy(busy = false, isError = true, status = BackupStatus.RestoreUnverified)
+                            }
+                        }
+                        else -> {
+                            // Failure occurred before live files were modified — live data untouched
+                            _backupUiState.update {
+                                it.copy(busy = false, isError = true, status = BackupStatus.InvalidOrFailed)
+                            }
                         }
                     }
                 }
@@ -814,16 +856,49 @@ class ObraSeguraViewModel(
         viewModelScope.launch { repository.setWorkerArchived(workerId, archived) }
     }
 
-    fun eraseAllDataWithPin(currentPin: String, onResult: (Boolean) -> Unit) {
-        if (_isVerifyingPin.value) return
+    fun deleteArchivedWorkerWithPin(
+        workerId: Long,
+        currentPin: String,
+        onResult: (Boolean) -> Unit,
+    ) {
+        val current = settings.value
+        if (_isVerifyingPin.value || System.currentTimeMillis() < current.pinLockoutUntilMillis) {
+            onResult(false)
+            return
+        }
         _isVerifyingPin.value = true
         viewModelScope.launch {
             try {
-                if (!repository.verifyPin(currentPin, settings.value)) {
+                if (!repository.verifyPin(currentPin, current)) {
+                    repository.recordFailedPinAttempt(current.pinFailedAttempts)
                     onResult(false)
                     return@launch
                 }
-                val lang = settings.value.languageCode
+                repository.clearPinFailures()
+                val deleted = repository.deleteArchivedWorker(workerId)
+                onResult(deleted)
+            } finally {
+                _isVerifyingPin.value = false
+            }
+        }
+    }
+
+    fun eraseAllDataWithPin(currentPin: String, onResult: (Boolean) -> Unit) {
+        val current = settings.value
+        if (_isVerifyingPin.value || System.currentTimeMillis() < current.pinLockoutUntilMillis) {
+            onResult(false)
+            return
+        }
+        _isVerifyingPin.value = true
+        viewModelScope.launch {
+            try {
+                if (!repository.verifyPin(currentPin, current)) {
+                    repository.recordFailedPinAttempt(current.pinFailedAttempts)
+                    onResult(false)
+                    return@launch
+                }
+                repository.clearPinFailures()
+                val lang = current.languageCode
                 repository.eraseAllData(lang)
                 clearSessionDraft()
                 _supervisorUnlocked.value = false

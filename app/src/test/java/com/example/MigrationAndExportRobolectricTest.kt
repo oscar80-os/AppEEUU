@@ -262,18 +262,42 @@ class MigrationAndExportRobolectricTest {
         assertEquals(25, allQuestions.size)
 
         var esLongestCount = 0
+        var esShortestCount = 0
         var enLongestCount = 0
-        allQuestions.forEach { q ->
-            val esCorrectLen = q.options.es[q.correctIndex].length
-            val esMaxLen = q.options.es.maxOf { it.length }
+        var enShortestCount = 0
+        allQuestions.forEachIndexed { idx, q ->
+            val esLens = q.options.es.map { it.length }
+            val esCorrectLen = esLens[q.correctIndex]
+            val esMaxLen = esLens.max()
+            val esMinLen = esLens.min()
+            val esSpread = (esMaxLen - esMinLen).toDouble() / esMaxLen.toDouble()
+            assertTrue(
+                "ES Q${idx + 1} option spread ${(esSpread * 100).toInt()}% exceeds 20% ($esLens)",
+                esSpread <= 0.20,
+            )
             if (esCorrectLen == esMaxLen) esLongestCount++
+            if (esCorrectLen == esMinLen) esShortestCount++
 
-            val enCorrectLen = q.options.en[q.correctIndex].length
-            val enMaxLen = q.options.en.maxOf { it.length }
+            val enLens = q.options.en.map { it.length }
+            val enCorrectLen = enLens[q.correctIndex]
+            val enMaxLen = enLens.max()
+            val enMinLen = enLens.min()
+            val enSpread = (enMaxLen - enMinLen).toDouble() / enMaxLen.toDouble()
+            assertTrue(
+                "EN Q${idx + 1} option spread ${(enSpread * 100).toInt()}% exceeds 20% ($enLens)",
+                enSpread <= 0.20,
+            )
             if (enCorrectLen == enMaxLen) enLongestCount++
+            if (enCorrectLen == enMinLen) enShortestCount++
         }
-        assertTrue("ES correct option is longest in $esLongestCount/25 (max allowed: 10)", esLongestCount <= 10)
-        assertTrue("EN correct option is longest in $enLongestCount/25 (max allowed: 10)", enLongestCount <= 10)
+        val esMiddleCount = allQuestions.size - esLongestCount - esShortestCount
+        val enMiddleCount = allQuestions.size - enLongestCount - enShortestCount
+        assertTrue("ES longest=$esLongestCount/25 (must be 6..10)", esLongestCount in 6..10)
+        assertTrue("ES shortest=$esShortestCount/25 (must be 6..10)", esShortestCount in 6..10)
+        assertTrue("ES middle=$esMiddleCount/25 (must be >=5)", esMiddleCount >= 5)
+        assertTrue("EN longest=$enLongestCount/25 (must be 6..10)", enLongestCount in 6..10)
+        assertTrue("EN shortest=$enShortestCount/25 (must be 6..10)", enShortestCount in 6..10)
+        assertTrue("EN middle=$enMiddleCount/25 (must be >=5)", enMiddleCount >= 5)
     }
 
     @Test
@@ -535,6 +559,85 @@ class MigrationAndExportRobolectricTest {
             assertTrue(csv.exists() && csv.length() > 100L)
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun deleteArchivedWorker_removesOnlyThatWorkerParticipantsAndUnsharedSignatures() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, ObraSeguraDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val sigUniqueA = createDummySignature(context, "del_unique_a.png")
+        val sigUniqueB = createDummySignature(context, "del_unique_b.png")
+        val sigShared = createDummySignature(context, "del_shared.png")
+        try {
+            val repo = ObraSeguraRepository(
+                context = context,
+                workerDao = db.workerDao(),
+                sessionDao = db.trainingSessionDao(),
+                preferences = PreferencesRepository(context),
+                courseRepository = CourseRepository(context),
+            )
+            val workerA = repo.addWorker("Elena Archivada", "Limpieza")
+            val workerB = repo.addWorker("Mateo Activo", "Construcción")
+            val course = repo.loadCourses(true).getOrThrow().first()
+
+            // Session 1: Worker A (unique sig A) and Worker B (unique sig B)
+            repo.saveTrainingSession(
+                sessionUuid = "del-session-1",
+                course = course,
+                companyName = "Obras Prueba",
+                supervisorName = "Carlos",
+                jobSite = "Obra 1",
+                talkLanguage = "es",
+                participants = listOf(
+                    ParticipantDraftInput(workerA, "Elena Archivada", "Limpieza", 4, 5, 80, ParticipantStatus.PASSED, sigUniqueA.absolutePath, 1700000001000L),
+                    ParticipantDraftInput(workerB, "Mateo Activo", "Construcción", 5, 5, 100, ParticipantStatus.PASSED, sigUniqueB.absolutePath, 1700000002000L),
+                ),
+            )
+            // Session 2: Both A and B share sigShared
+            repo.saveTrainingSession(
+                sessionUuid = "del-session-2",
+                course = course,
+                companyName = "Obras Prueba",
+                supervisorName = "Carlos",
+                jobSite = "Obra 2",
+                talkLanguage = "es",
+                participants = listOf(
+                    ParticipantDraftInput(workerA, "Elena Archivada", "Limpieza", 0, 0, 0, ParticipantStatus.ATTENDED_ONLY, sigShared.absolutePath, 1700000003000L),
+                    ParticipantDraftInput(workerB, "Mateo Activo", "Construcción", 4, 5, 80, ParticipantStatus.PASSED, sigShared.absolutePath, 1700000004000L),
+                ),
+            )
+
+            // Guard: active worker B MUST NOT be deletable
+            val activeDeleteResult = repo.deleteArchivedWorker(workerB)
+            assertFalse("Active worker must not be permanently deleted", activeDeleteResult)
+            assertEquals(2, repo.allWorkersFlow.first().size)
+
+            // Archive worker A and permanently delete her
+            repo.setWorkerArchived(workerA, true)
+            val archivedDeleteResult = repo.deleteArchivedWorker(workerA)
+            assertTrue("Archived worker must be permanently deleted", archivedDeleteResult)
+
+            val remainingWorkers = repo.allWorkersFlow.first()
+            assertEquals(1, remainingWorkers.size)
+            assertEquals(workerB, remainingWorkers[0].id)
+
+            val remainingSessions = repo.allSessionsFlow.first()
+            assertEquals("Sessions must remain intact", 2, remainingSessions.size)
+            val allParticipants = remainingSessions.flatMap { it.participants }
+            assertEquals("Only worker B's 2 participants must remain", 2, allParticipants.size)
+            assertTrue(allParticipants.all { it.workerId == workerB })
+
+            assertFalse("Unreferenced signature of archived worker A must be deleted", sigUniqueA.exists())
+            assertTrue("Worker B's signature must remain", sigUniqueB.exists())
+            assertTrue("Shared signature still referenced by worker B must remain", sigShared.exists())
+        } finally {
+            db.close()
+            sigUniqueA.delete()
+            sigUniqueB.delete()
+            sigShared.delete()
         }
     }
 

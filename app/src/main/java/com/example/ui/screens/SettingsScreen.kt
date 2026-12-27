@@ -41,7 +41,6 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -81,6 +80,7 @@ import com.example.data.model.FontSizeOption
 import com.example.ui.BackupStatus
 import com.example.ui.BackupUiState
 import com.example.ui.components.LegalDisclaimerCard
+import com.example.ui.components.LocalizedAlertDialog
 import com.example.ui.components.PrimaryNavyButton
 import com.example.ui.components.RecoveryCodeOnceDialog
 import com.example.ui.components.SecondaryOutlinedButton
@@ -434,6 +434,7 @@ fun SettingsScreen(
                         BackupStatus.TooLarge -> stringResource(R.string.settings_backup_too_large)
                         BackupStatus.RestoreRecovered -> stringResource(R.string.settings_backup_restore_recovered)
                         BackupStatus.RestoreUnverified -> stringResource(R.string.settings_backup_restore_unverified)
+                        BackupStatus.InsufficientStorage -> stringResource(R.string.settings_backup_no_space)
                     }
                     Text(
                         text = msg,
@@ -611,7 +612,7 @@ fun SettingsScreen(
     }
 
     backupUiState.pendingInspection?.let { inspection ->
-        AlertDialog(
+        LocalizedAlertDialog(
             onDismissRequest = onCancelPendingRestoreConfirm,
             title = { Text(stringResource(R.string.settings_backup_restore_confirm_title)) },
             text = {
@@ -743,7 +744,7 @@ private fun ChangePinDialog(
     val pinMismatchErr = stringResource(R.string.settings_pin_mismatch)
     val wrongCurrentErr = stringResource(R.string.settings_pin_wrong_current)
 
-    AlertDialog(
+    LocalizedAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_pin_change)) },
         text = {
@@ -852,7 +853,7 @@ private fun BackupPasswordDialog(
     val showLabel = stringResource(R.string.settings_backup_show_password)
     val hideLabel = stringResource(R.string.settings_backup_hide_password)
 
-    AlertDialog(
+    LocalizedAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -972,7 +973,7 @@ private fun EraseAllDataPinDialog(
     var errorText by remember { mutableStateOf<String?>(null) }
     val wrongPinErr = stringResource(R.string.settings_pin_wrong_current)
 
-    AlertDialog(
+    LocalizedAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_delete_confirm_title)) },
         text = {
