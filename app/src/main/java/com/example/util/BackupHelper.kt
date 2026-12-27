@@ -32,6 +32,11 @@ class RestoreRollbackException(
     cause: Throwable,
 ) : IllegalStateException(cause.message ?: "Restore failed", cause)
 
+class RestorePreWriteException(
+    val roomClosed: Boolean,
+    cause: Throwable,
+) : IllegalStateException(cause.message ?: "Restore failed before modifying files", cause)
+
 data class RestoredAppSettings(
     val companyName: String?,
     val supervisorName: String?,
@@ -682,6 +687,7 @@ object BackupHelper {
         }
 
         val rollbackDir = File(context.filesDir, "rollback_${UUID.randomUUID()}").apply { mkdirs() }
+        var roomClosed = false
         var liveFilesModified = false
         var safeToDeleteRollback = false
 
@@ -690,6 +696,7 @@ object BackupHelper {
 
             // 1. Close Room first so WAL checkpoint/removal finishes, THEN capture live manifest
             val stagedSigManifest = collectSignatureSizes(stagedSigDir)
+            roomClosed = true
             closeRoom()
 
             val liveManifest = RollbackManifest(
@@ -772,7 +779,10 @@ object BackupHelper {
             if (!liveFilesModified) {
                 // Live files were never touched — do NOT overwrite them from rollbackDir!
                 safeToDeleteRollback = true
-                Result.failure(err)
+                Result.failure(
+                    if (roomClosed) RestorePreWriteException(roomClosed = true, cause = err)
+                    else err,
+                )
             } else {
                 val recoveredAndVerified = restoreFromRollbackDir(rollbackDir, dbFile, walFile, shmFile, targetSigDir)
                 if (recoveredAndVerified) {

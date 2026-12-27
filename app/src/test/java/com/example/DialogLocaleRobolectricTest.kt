@@ -5,9 +5,16 @@ import android.content.res.Configuration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.WorkerEntity
 import com.example.data.model.Course
@@ -16,6 +23,7 @@ import com.example.ui.components.RecoveryCodeOnceDialog
 import com.example.ui.screens.DeleteArchivedWorkerPinDialog
 import com.example.ui.screens.PdfLanguageDialog
 import com.example.ui.screens.SessionSetupScreen
+import com.example.ui.screens.TeamScreen
 import com.example.ui.screens.WorkerEditorDialog
 import com.example.ui.theme.ObraSeguraTheme
 import com.example.util.LocaleHelper
@@ -119,6 +127,49 @@ class DialogLocalePhoneEnAppEsRobolectricTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(expectedTitle).assertIsDisplayed()
+    }
+
+    @Test
+    fun teamScreen_deleteArchivedWorkerInPendingTalk_showsExactSpanishMessage() {
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        val esContext = LocaleHelper.createLocalizedContext(baseContext, "es")
+        val esConfig = Configuration(esContext.resources.configuration)
+        val archivedWorker = WorkerEntity(id = 42L, fullName = "Rosa Pendiente", trade = "Limpieza", isArchived = true)
+        var deleteCalled = false
+
+        composeTestRule.setContent {
+            ObraSeguraTheme {
+                CompositionLocalProvider(
+                    LocalContext provides esContext,
+                    LocalConfiguration provides esConfig,
+                ) {
+                    TeamScreen(
+                        allWorkers = listOf(archivedWorker),
+                        sessions = emptyList(),
+                        courses = emptyList(),
+                        languageCode = "es",
+                        onAddWorker = { _, _ -> },
+                        onUpdateWorker = { _, _, _ -> },
+                        onSetArchived = { _, _ -> },
+                        pendingWorkerIds = setOf(42L),
+                        onDeleteArchivedWorkerWithPin = { _, _, _ -> deleteCalled = true },
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasTestTag("team_tab_archived"))
+        composeTestRule.onNodeWithTag("team_tab_archived").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasTestTag("worker_delete_permanent_42"))
+        composeTestRule.onNodeWithTag("worker_delete_permanent_42").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(
+            "Termine o descarte la charla pendiente antes de borrar a esta persona",
+        ).assertIsDisplayed()
+        org.junit.Assert.assertFalse("Deletion callback must NOT be invoked when blocked by pending talk", deleteCalled)
     }
 }
 

@@ -164,25 +164,25 @@ fun RecordsScreen(
                         selected = dateFilter == DateRangeFilter.ALL,
                         onClick = { dateFilter = DateRangeFilter.ALL },
                         label = { Text(stringResource(R.string.records_filter_all)) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = 56.dp),
                     )
                     FilterChip(
                         selected = dateFilter == DateRangeFilter.TODAY,
                         onClick = { dateFilter = DateRangeFilter.TODAY },
                         label = { Text(stringResource(R.string.records_filter_date_today)) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = 56.dp),
                     )
                     FilterChip(
                         selected = dateFilter == DateRangeFilter.DAYS_7,
                         onClick = { dateFilter = DateRangeFilter.DAYS_7 },
                         label = { Text(stringResource(R.string.records_filter_date_7days)) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = 56.dp),
                     )
                     FilterChip(
                         selected = dateFilter == DateRangeFilter.DAYS_30,
                         onClick = { dateFilter = DateRangeFilter.DAYS_30 },
                         label = { Text(stringResource(R.string.records_filter_date_30days)) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = 56.dp),
                     )
                 }
 
@@ -201,14 +201,14 @@ fun RecordsScreen(
                             selected = courseFilterId == null,
                             onClick = { courseFilterId = null },
                             label = { Text(stringResource(R.string.records_filter_all)) },
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = 56.dp),
                         )
                         courses.forEach { course ->
                             FilterChip(
                                 selected = courseFilterId == course.id,
                                 onClick = { courseFilterId = course.id },
                                 label = { Text(course.title.get(languageCode)) },
-                                modifier = Modifier.heightIn(min = 48.dp),
+                                modifier = Modifier.heightIn(min = 56.dp),
                             )
                         }
                     }
@@ -229,14 +229,14 @@ fun RecordsScreen(
                             selected = workerFilterId == null,
                             onClick = { workerFilterId = null },
                             label = { Text(stringResource(R.string.records_filter_all)) },
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = 56.dp),
                         )
                         workers.forEach { worker ->
                             FilterChip(
                                 selected = workerFilterId == worker.id,
                                 onClick = { workerFilterId = worker.id },
                                 label = { Text(worker.fullName) },
-                                modifier = Modifier.heightIn(min = 48.dp),
+                                modifier = Modifier.heightIn(min = 56.dp),
                             )
                         }
                     }

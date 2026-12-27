@@ -434,6 +434,7 @@ fun SettingsScreen(
                         BackupStatus.TooLarge -> stringResource(R.string.settings_backup_too_large)
                         BackupStatus.RestoreRecovered -> stringResource(R.string.settings_backup_restore_recovered)
                         BackupStatus.RestoreUnverified -> stringResource(R.string.settings_backup_restore_unverified)
+                        BackupStatus.RestoreAbortedNoChanges -> stringResource(R.string.settings_backup_restore_no_changes)
                         BackupStatus.InsufficientStorage -> stringResource(R.string.settings_backup_no_space)
                     }
                     Text(

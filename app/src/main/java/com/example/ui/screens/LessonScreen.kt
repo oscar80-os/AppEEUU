@@ -292,10 +292,11 @@ fun LessonScreen(
 
                     HorizontalPager(
                         state = pagerState,
+                        verticalAlignment = Alignment.Top,
                         modifier = if (isCompactHeight) {
                             Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 260.dp)
+                                .heightIn(min = 220.dp)
                         } else {
                             Modifier
                                 .weight(1f)
@@ -305,16 +306,26 @@ fun LessonScreen(
                     ) { pageIndex ->
                     val card = course.cards[pageIndex]
                     Surface(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = if (isCompactHeight) {
+                            Modifier.fillMaxWidth()
+                        } else {
+                            Modifier.fillMaxSize()
+                        },
                         shape = RoundedCornerShape(22.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(18.dp),
+                            modifier = if (isCompactHeight) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
+                            } else {
+                                Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(18.dp)
+                            },
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             LessonVisualHeader(

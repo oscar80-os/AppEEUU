@@ -235,6 +235,7 @@
     <string name="team_delete_dialog_body">Ingrese su PIN actual para confirmar. Se eliminarán este trabajador, sus registros de participación y sus firmas que no compartan otros registros. No se borran los datos de otros participantes. Los archivos PDF, CSV y respaldos ya guardados NO se eliminan.</string>
     <string name="team_delete_confirm_button">Sí, borrar definitivamente</string>
     <string name="team_delete_done">Trabajador eliminado de este teléfono.</string>
+    <string name="team_delete_pending_talk_error">Termine o descarte la charla pendiente antes de borrar a esta persona</string>
 
     <!-- Records -->
     <string name="records_title">Registros</string>
@@ -298,6 +299,7 @@
     <string name="settings_backup_too_large">El archivo de respaldo supera el límite permitido de tamaño o cantidad de archivos.</string>
     <string name="settings_backup_restore_recovered">La restauración falló, pero se recuperaron y verificaron sus datos originales.</string>
     <string name="settings_backup_restore_unverified">La restauración falló y no fue posible verificar todos los datos ni firmas. Se conservó la copia de seguridad interna para recuperación al reiniciar.</string>
+    <string name="settings_backup_restore_no_changes">La restauración falló antes de cambiar los archivos. Sus datos originales no se modificaron.</string>
     <string name="settings_backup_no_space">No hay suficiente espacio libre en el teléfono para hacer la copia de seguridad y restaurar. No se modificó ningún dato.</string>
     <string name="settings_backup_restore_confirm_title">¿Restaurar este respaldo?</string>
     <string name="settings_backup_restore_confirm_body">El archivo es válido y contiene %1$d trabajadores, %2$d sesiones y %3$d firmas. Al restaurar se reemplazarán los datos actuales.</string>

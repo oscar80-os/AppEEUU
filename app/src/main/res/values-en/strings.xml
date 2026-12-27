@@ -235,6 +235,7 @@
     <string name="team_delete_dialog_body">Enter your current PIN to confirm. This worker, their participation records, and their unshared signature files will be deleted. Other participants\' data will not be deleted. Already saved PDF, CSV, and backup files are NOT deleted.</string>
     <string name="team_delete_confirm_button">Yes, delete permanently</string>
     <string name="team_delete_done">Worker permanently deleted from this phone.</string>
+    <string name="team_delete_pending_talk_error">Finish or discard the pending talk before deleting this person</string>
 
     <!-- Records -->
     <string name="records_title">Records</string>
@@ -298,6 +299,7 @@
     <string name="settings_backup_too_large">The backup file exceeds the allowed size or file count limit.</string>
     <string name="settings_backup_restore_recovered">Restore failed, and your original data was recovered and verified.</string>
     <string name="settings_backup_restore_unverified">Restore failed and not all data or signatures could be verified. The internal rollback copy was kept for recovery on restart.</string>
+    <string name="settings_backup_restore_no_changes">Restore failed before modifying any files. Your original data was not changed.</string>
     <string name="settings_backup_no_space">Not enough free storage space on this phone to save a rollback copy and restore. No data was modified.</string>
     <string name="settings_backup_restore_confirm_title">Restore this backup?</string>
     <string name="settings_backup_restore_confirm_body">The file is valid and contains %1$d workers, %2$d sessions, and %3$d signatures. Restoring will replace current data.</string>

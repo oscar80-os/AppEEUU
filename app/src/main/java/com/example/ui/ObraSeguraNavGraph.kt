@@ -162,6 +162,7 @@ fun ObraSeguraRoot(
     val lastSavedSession by viewModel.lastSavedSession.collectAsStateWithLifecycle()
     val supervisorUnlocked by viewModel.supervisorUnlocked.collectAsStateWithLifecycle()
     val pendingRecoveryCode by viewModel.pendingOneTimeRecoveryCode.collectAsStateWithLifecycle()
+    val pendingRestoreNotice by viewModel.pendingRestoreNotice.collectAsStateWithLifecycle()
     val isVerifyingPin by viewModel.isVerifyingPin.collectAsStateWithLifecycle()
     val backupUiState by viewModel.backupUiState.collectAsStateWithLifecycle()
 
@@ -416,6 +417,7 @@ fun ObraSeguraRoot(
                                     viewModel.setWorkerArchived(id, archived)
                                 },
                                 isVerifyingPin = isVerifyingPin,
+                                pendingWorkerIds = unfinishedDraft?.participants?.map { it.workerId }?.toSet().orEmpty(),
                                 onDeleteArchivedWorkerWithPin = { workerId, pin, cb ->
                                     viewModel.deleteArchivedWorkerWithPin(workerId, pin, cb)
                                 },
@@ -786,6 +788,29 @@ fun ObraSeguraRoot(
         RecoveryCodeOnceDialog(
             code = code,
             onDismiss = { viewModel.dismissOneTimeRecoveryCode() },
+        )
+    }
+
+    pendingRestoreNotice?.let { notice ->
+        val messageRes = when (notice) {
+            BackupStatus.RestoreAbortedNoChanges -> R.string.settings_backup_restore_no_changes
+            BackupStatus.RestoreRecovered -> R.string.settings_backup_restore_recovered
+            else -> R.string.settings_backup_restore_no_changes
+        }
+        LocalizedAlertDialog(
+            onDismissRequest = { viewModel.dismissPendingRestoreNotice() },
+            title = { Text(stringResource(R.string.settings_backup_section)) },
+            text = { Text(stringResource(messageRes)) },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.dismissPendingRestoreNotice() },
+                    modifier = Modifier
+                        .heightIn(min = 56.dp)
+                        .testTag("restore_notice_ok_button"),
+                ) {
+                    Text(stringResource(R.string.action_close))
+                }
+            },
         )
     }
 }

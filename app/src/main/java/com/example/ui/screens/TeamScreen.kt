@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.DeleteWorkerOutcome
 import com.example.data.local.SessionWithParticipants
 import com.example.data.local.WorkerEntity
 import com.example.data.model.Course
@@ -83,7 +84,10 @@ fun TeamScreen(
     onSetArchived: (workerId: Long, archived: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     isVerifyingPin: Boolean = false,
-    onDeleteArchivedWorkerWithPin: (workerId: Long, currentPin: String, onResult: (Boolean) -> Unit) -> Unit = { _, _, cb -> cb(false) },
+    pendingWorkerIds: Set<Long> = emptySet(),
+    onDeleteArchivedWorkerWithPin: (workerId: Long, currentPin: String, onResult: (DeleteWorkerOutcome) -> Unit) -> Unit = { _, _, cb ->
+        cb(DeleteWorkerOutcome.WRONG_PIN_OR_LOCKED)
+    },
 ) {
     val activeWorkers = remember(allWorkers) { allWorkers.filter { !it.isArchived } }
     val archivedWorkers = remember(allWorkers) { allWorkers.filter { it.isArchived } }
@@ -93,6 +97,7 @@ fun TeamScreen(
     var detailWorker by remember { mutableStateOf<WorkerEntity?>(null) }
     var deletingWorker by remember { mutableStateOf<WorkerEntity?>(null) }
     var deletedNotice by remember { mutableStateOf(false) }
+    var blockedPendingNotice by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
 
     val displayed = if (selectedTab == 0) activeWorkers else archivedWorkers
@@ -378,7 +383,12 @@ fun TeamScreen(
                             OutlinedButton(
                                 onClick = {
                                     deletedNotice = false
-                                    deletingWorker = worker
+                                    if (worker.id in pendingWorkerIds) {
+                                        blockedPendingNotice = true
+                                    } else {
+                                        blockedPendingNotice = false
+                                        deletingWorker = worker
+                                    }
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -598,18 +608,47 @@ fun TeamScreen(
     }
 
     deletingWorker?.let { worker ->
+        val pendingTalkErr = stringResource(R.string.team_delete_pending_talk_error)
         DeleteArchivedWorkerPinDialog(
             workerName = worker.fullName,
             isVerifying = isVerifyingPin,
             onDismiss = { if (!isVerifyingPin) deletingWorker = null },
-            onConfirmPin = { pin, onWrongPin ->
-                onDeleteArchivedWorkerWithPin(worker.id, pin) { ok ->
-                    if (ok) {
-                        deletingWorker = null
-                        deletedNotice = true
-                    } else {
-                        onWrongPin()
+            onConfirmPin = { pin, onError ->
+                onDeleteArchivedWorkerWithPin(worker.id, pin) { outcome ->
+                    when (outcome) {
+                        DeleteWorkerOutcome.DELETED -> {
+                            deletingWorker = null
+                            blockedPendingNotice = false
+                            deletedNotice = true
+                        }
+                        DeleteWorkerOutcome.BLOCKED_PENDING_TALK -> {
+                            deletingWorker = null
+                            blockedPendingNotice = true
+                            onError(pendingTalkErr)
+                        }
+                        else -> onError(null)
                     }
+                }
+            },
+        )
+    }
+
+    if (blockedPendingNotice) {
+        LocalizedAlertDialog(
+            onDismissRequest = { blockedPendingNotice = false },
+            title = { Text(stringResource(R.string.team_delete_permanent)) },
+            text = {
+                Text(
+                    text = stringResource(R.string.team_delete_pending_talk_error),
+                    modifier = Modifier.testTag("team_delete_pending_error"),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { blockedPendingNotice = false },
+                    modifier = Modifier.heightIn(min = 56.dp),
+                ) {
+                    Text(stringResource(R.string.action_close))
                 }
             },
         )
@@ -747,7 +786,7 @@ fun DeleteArchivedWorkerPinDialog(
     workerName: String,
     isVerifying: Boolean,
     onDismiss: () -> Unit,
-    onConfirmPin: (String, onWrongPin: () -> Unit) -> Unit,
+    onConfirmPin: (String, onError: (customMessage: String?) -> Unit) -> Unit,
 ) {
     var currentPin by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -791,7 +830,7 @@ fun DeleteArchivedWorkerPinDialog(
                     if (currentPin.length < 4) {
                         errorText = wrongPinErr
                     } else {
-                        onConfirmPin(currentPin) { errorText = wrongPinErr }
+                        onConfirmPin(currentPin) { custom -> errorText = custom ?: wrongPinErr }
                     }
                 },
                 modifier = Modifier

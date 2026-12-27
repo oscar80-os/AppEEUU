@@ -2,6 +2,8 @@ package com.example.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.room.withTransaction
+import com.example.data.local.ObraSeguraDatabase
 import com.example.data.local.CourseRepository
 import com.example.data.local.PreferencesRepository
 import com.example.data.local.SessionParticipantEntity
@@ -19,6 +21,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+
+enum class DeleteWorkerOutcome {
+    DELETED,
+    BLOCKED_PENDING_TALK,
+    NOT_FOUND_OR_ACTIVE,
+    WRONG_PIN_OR_LOCKED,
+}
 
 data class ParticipantDraftInput(
     val workerId: Long,
@@ -39,6 +48,7 @@ class ObraSeguraRepository(
     private val sessionDao: TrainingSessionDao,
     val preferences: PreferencesRepository,
     private val courseRepository: CourseRepository,
+    private val database: ObraSeguraDatabase? = null,
 ) {
     val settingsFlow: Flow<AppSettings> = preferences.settingsFlow
     val allWorkersFlow: Flow<List<WorkerEntity>> = workerDao.observeAll()
@@ -74,24 +84,55 @@ class ObraSeguraRepository(
 
     /**
      * Permanently deletes an archived worker, their session_participants rows, and any
-     * signature PNG files that are not referenced by any remaining participant or legacy record.
-     * Never deletes sessions or other participants' data.
+     * session left with zero participants inside a single database transaction.
+     * Signature PNG files no longer referenced by any remaining record are deleted ONLY
+     * after the transaction commits cleanly.
+     * Refuses to delete a worker who is part of an unfinished talk.
      */
-    suspend fun deleteArchivedWorker(workerId: Long): Boolean = withContext(Dispatchers.IO) {
-        val sigPaths = sessionDao.getSignaturePathsForWorker(workerId).distinct()
-        val deletedWorkers = workerDao.deleteArchivedById(workerId)
-        if (deletedWorkers == 0) return@withContext false
-        sessionDao.deleteParticipantsForWorker(workerId)
-        sigPaths.forEach { path ->
-            val usedByParticipant = sessionDao.countParticipantsUsingSignature(path) > 0
-            val usedByLegacy = runCatching {
-                sessionDao.countLegacyRecordsUsingSignature(path) > 0
-            }.getOrDefault(false)
-            if (!usedByParticipant && !usedByLegacy) {
+    suspend fun deleteArchivedWorker(
+        workerId: Long,
+        activeDraftWorkerIds: Set<Long> = emptySet(),
+    ): DeleteWorkerOutcome = withContext(Dispatchers.IO) {
+        if (workerId in activeDraftWorkerIds) {
+            return@withContext DeleteWorkerOutcome.BLOCKED_PENDING_TALK
+        }
+
+        val txBlock: suspend () -> Pair<DeleteWorkerOutcome, List<String>> = {
+            val sigPaths = sessionDao.getSignaturePathsForWorker(workerId).distinct()
+            val affectedSessionIds = sessionDao.getSessionIdsForWorker(workerId).distinct()
+            val deletedWorkers = workerDao.deleteArchivedById(workerId)
+            if (deletedWorkers == 0) {
+                DeleteWorkerOutcome.NOT_FOUND_OR_ACTIVE to emptyList()
+            } else {
+                sessionDao.deleteParticipantsForWorker(workerId)
+                affectedSessionIds.forEach { sessionId ->
+                    if (sessionDao.countParticipantsInSession(sessionId) == 0) {
+                        sessionDao.deleteSessionById(sessionId)
+                    }
+                }
+                val orphanSigs = sigPaths.filter { path ->
+                    val usedByParticipant = sessionDao.countParticipantsUsingSignature(path) > 0
+                    val usedByLegacy = runCatching {
+                        sessionDao.countLegacyRecordsUsingSignature(path) > 0
+                    }.getOrDefault(false)
+                    !usedByParticipant && !usedByLegacy
+                }
+                DeleteWorkerOutcome.DELETED to orphanSigs
+            }
+        }
+
+        val (outcome, orphanSigs) = if (database != null) {
+            database.withTransaction { txBlock() }
+        } else {
+            txBlock()
+        }
+
+        if (outcome == DeleteWorkerOutcome.DELETED) {
+            orphanSigs.forEach { path ->
                 runCatching { File(path).delete() }
             }
         }
-        true
+        outcome
     }
 
     suspend fun saveSignaturePng(bitmap: Bitmap, tag: String): String =

@@ -18,6 +18,7 @@ class AppContainer(application: Application) {
             sessionDao = db.trainingSessionDao(),
             preferences = preferences,
             courseRepository = courseRepository,
+            database = db,
         )
     }
 }
@@ -25,6 +26,9 @@ class AppContainer(application: Application) {
 class ObraSeguraApp : Application() {
     lateinit var container: AppContainer
         private set
+
+    @Volatile
+    var pendingRestoreNoticeName: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -34,5 +38,11 @@ class ObraSeguraApp : Application() {
 
     fun rebuildContainer() {
         container = AppContainer(this)
+    }
+
+    fun consumePendingRestoreNoticeName(): String? {
+        val current = pendingRestoreNoticeName
+        pendingRestoreNoticeName = null
+        return current
     }
 }

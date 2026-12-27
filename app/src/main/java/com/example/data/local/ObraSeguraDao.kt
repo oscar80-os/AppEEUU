@@ -66,8 +66,17 @@ interface TrainingSessionDao {
     @Query("SELECT signaturePath FROM session_participants WHERE workerId = :workerId AND signaturePath != ''")
     suspend fun getSignaturePathsForWorker(workerId: Long): List<String>
 
+    @Query("SELECT DISTINCT sessionId FROM session_participants WHERE workerId = :workerId")
+    suspend fun getSessionIdsForWorker(workerId: Long): List<Long>
+
     @Query("DELETE FROM session_participants WHERE workerId = :workerId")
     suspend fun deleteParticipantsForWorker(workerId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM session_participants WHERE sessionId = :sessionId")
+    suspend fun countParticipantsInSession(sessionId: Long): Int
+
+    @Query("DELETE FROM training_sessions WHERE id = :sessionId")
+    suspend fun deleteSessionById(sessionId: Long): Int
 
     @Query("SELECT COUNT(*) FROM session_participants WHERE signaturePath = :path")
     suspend fun countParticipantsUsingSignature(path: String): Int

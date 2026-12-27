@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.DeleteWorkerOutcome
 import com.example.data.ObraSeguraRepository
 import com.example.data.ParticipantDraftInput
 import com.example.data.local.CourseRepository
@@ -569,6 +570,7 @@ class MigrationAndExportRobolectricTest {
             .allowMainThreadQueries()
             .build()
         val sigUniqueA = createDummySignature(context, "del_unique_a.png")
+        val sigSoloA = createDummySignature(context, "del_solo_a.png")
         val sigUniqueB = createDummySignature(context, "del_unique_b.png")
         val sigShared = createDummySignature(context, "del_shared.png")
         try {
@@ -578,6 +580,7 @@ class MigrationAndExportRobolectricTest {
                 sessionDao = db.trainingSessionDao(),
                 preferences = PreferencesRepository(context),
                 courseRepository = CourseRepository(context),
+                database = db,
             )
             val workerA = repo.addWorker("Elena Archivada", "Limpieza")
             val workerB = repo.addWorker("Mateo Activo", "Construcción")
@@ -609,33 +612,58 @@ class MigrationAndExportRobolectricTest {
                     ParticipantDraftInput(workerB, "Mateo Activo", "Construcción", 4, 5, 80, ParticipantStatus.PASSED, sigShared.absolutePath, 1700000004000L),
                 ),
             )
+            // Session 3: SOLO Worker A (must be deleted when A is removed so no empty session remains)
+            repo.saveTrainingSession(
+                sessionUuid = "del-session-solo-a",
+                course = course,
+                companyName = "Obras Prueba",
+                supervisorName = "Carlos",
+                jobSite = "Obra 3",
+                talkLanguage = "es",
+                participants = listOf(
+                    ParticipantDraftInput(workerA, "Elena Archivada", "Limpieza", 5, 5, 100, ParticipantStatus.PASSED, sigSoloA.absolutePath, 1700000005000L),
+                ),
+            )
 
             // Guard: active worker B MUST NOT be deletable
             val activeDeleteResult = repo.deleteArchivedWorker(workerB)
-            assertFalse("Active worker must not be permanently deleted", activeDeleteResult)
+            assertEquals(DeleteWorkerOutcome.NOT_FOUND_OR_ACTIVE, activeDeleteResult)
             assertEquals(2, repo.allWorkersFlow.first().size)
 
-            // Archive worker A and permanently delete her
+            // Archive worker A
             repo.setWorkerArchived(workerA, true)
-            val archivedDeleteResult = repo.deleteArchivedWorker(workerA)
-            assertTrue("Archived worker must be permanently deleted", archivedDeleteResult)
+
+            // Guard: archived worker A inside a pending talk MUST be blocked without deleting anything
+            val blockedResult = repo.deleteArchivedWorker(workerA, activeDraftWorkerIds = setOf(workerA))
+            assertEquals(DeleteWorkerOutcome.BLOCKED_PENDING_TALK, blockedResult)
+            assertEquals(2, repo.allWorkersFlow.first().size)
+            assertEquals(3, repo.allSessionsFlow.first().size)
+            assertTrue("Signature must remain when deletion is blocked", sigUniqueA.exists())
+            assertTrue("Solo signature must remain when deletion is blocked", sigSoloA.exists())
+
+            // Now pending talk is gone -> delete archived worker A in a single transaction
+            val archivedDeleteResult = repo.deleteArchivedWorker(workerA, activeDraftWorkerIds = emptySet())
+            assertEquals(DeleteWorkerOutcome.DELETED, archivedDeleteResult)
 
             val remainingWorkers = repo.allWorkersFlow.first()
             assertEquals(1, remainingWorkers.size)
             assertEquals(workerB, remainingWorkers[0].id)
 
             val remainingSessions = repo.allSessionsFlow.first()
-            assertEquals("Sessions must remain intact", 2, remainingSessions.size)
+            assertEquals("Solo session with 0 participants must be deleted", 2, remainingSessions.size)
+            assertFalse(remainingSessions.any { it.session.sessionUuid == "del-session-solo-a" })
             val allParticipants = remainingSessions.flatMap { it.participants }
             assertEquals("Only worker B's 2 participants must remain", 2, allParticipants.size)
             assertTrue(allParticipants.all { it.workerId == workerB })
 
             assertFalse("Unreferenced signature of archived worker A must be deleted", sigUniqueA.exists())
+            assertFalse("Unreferenced solo signature of archived worker A must be deleted", sigSoloA.exists())
             assertTrue("Worker B's signature must remain", sigUniqueB.exists())
             assertTrue("Shared signature still referenced by worker B must remain", sigShared.exists())
         } finally {
             db.close()
             sigUniqueA.delete()
+            sigSoloA.delete()
             sigUniqueB.delete()
             sigShared.delete()
         }

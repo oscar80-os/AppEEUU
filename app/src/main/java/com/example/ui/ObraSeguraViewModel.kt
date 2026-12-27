@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import android.net.Uri
 import com.example.ObraSeguraApp
+import com.example.data.DeleteWorkerOutcome
 import com.example.data.ObraSeguraRepository
 import com.example.data.ParticipantDraftInput
 import com.example.data.local.SessionWithParticipants
@@ -20,13 +21,17 @@ import com.example.util.BackupHelper
 import com.example.util.BackupInspection
 import com.example.util.BackupLimitExceededException
 import com.example.util.InsufficientStorageException
+import com.example.util.RestoreCommitResult
+import com.example.util.RestorePreWriteException
 import com.example.util.RestoreRollbackException
 import com.example.util.TrainingLogic
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -85,6 +90,7 @@ sealed interface BackupStatus {
     data object TooLarge : BackupStatus
     data object RestoreRecovered : BackupStatus
     data object RestoreUnverified : BackupStatus
+    data object RestoreAbortedNoChanges : BackupStatus
     data object InsufficientStorage : BackupStatus
 }
 
@@ -98,35 +104,44 @@ data class BackupUiState(
     val isError: Boolean = false,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ObraSeguraViewModel(
     application: Application,
-    private val repository: ObraSeguraRepository,
+    initialRepository: ObraSeguraRepository,
 ) : AndroidViewModel(application) {
+
+    private val repositoryFlow = MutableStateFlow(initialRepository)
+    private val repository: ObraSeguraRepository
+        get() = repositoryFlow.value
 
     private val draftFile = File(application.filesDir, "active_session_draft.json")
 
-    val settings: StateFlow<AppSettings> = repository.settingsFlow
+    val settings: StateFlow<AppSettings> = repositoryFlow
+        .flatMapLatest { it.settingsFlow }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = AppSettings(isLoaded = false),
         )
 
-    val allWorkers: StateFlow<List<WorkerEntity>> = repository.allWorkersFlow
+    val allWorkers: StateFlow<List<WorkerEntity>> = repositoryFlow
+        .flatMapLatest { it.allWorkersFlow }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList(),
         )
 
-    val activeWorkers: StateFlow<List<WorkerEntity>> = repository.activeWorkersFlow
+    val activeWorkers: StateFlow<List<WorkerEntity>> = repositoryFlow
+        .flatMapLatest { it.activeWorkersFlow }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList(),
         )
 
-    val sessions: StateFlow<List<SessionWithParticipants>> = repository.allSessionsFlow
+    val sessions: StateFlow<List<SessionWithParticipants>> = repositoryFlow
+        .flatMapLatest { it.allSessionsFlow }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -154,6 +169,15 @@ class ObraSeguraViewModel(
     private val _backupUiState = MutableStateFlow(BackupUiState())
     val backupUiState: StateFlow<BackupUiState> = _backupUiState.asStateFlow()
 
+    private val _pendingRestoreNotice = MutableStateFlow<BackupStatus?>(
+        when ((application as? ObraSeguraApp)?.consumePendingRestoreNoticeName()) {
+            NOTICE_ABORTED_NO_CHANGES -> BackupStatus.RestoreAbortedNoChanges
+            NOTICE_RECOVERED -> BackupStatus.RestoreRecovered
+            else -> null
+        },
+    )
+    val pendingRestoreNotice: StateFlow<BackupStatus?> = _pendingRestoreNotice.asStateFlow()
+
     private val _activeTalkLanguage = MutableStateFlow<String?>(null)
     val activeTalkLanguage: StateFlow<String?> = _activeTalkLanguage.asStateFlow()
 
@@ -163,12 +187,28 @@ class ObraSeguraViewModel(
     companion object {
         const val BACKUP_PICKER_GRACE_MS = 120_000L
         private const val ROLLBACK_MARKER_FILE = "pending_restore_rollback.txt"
+        const val NOTICE_ABORTED_NO_CHANGES = "restore_aborted_no_changes"
+        const val NOTICE_RECOVERED = "restore_recovered"
     }
 
     init {
         loadCourses()
         restoreDraftFromDisk()
         cleanupStalePendingBackupUri()
+    }
+
+    fun dismissPendingRestoreNotice() {
+        _pendingRestoreNotice.value = null
+    }
+
+    internal fun rebuildContainerAndRefreshRepository() {
+        val app = getApplication<Application>() as? ObraSeguraApp ?: return
+        app.rebuildContainer()
+        repositoryFlow.value = app.container.repository
+    }
+
+    internal fun setPendingInspectionForTest(inspection: BackupInspection) {
+        _backupUiState.update { it.copy(pendingInspection = inspection, busy = false, status = null, isError = false) }
     }
 
     private fun cleanupStalePendingBackupUri() {
@@ -687,14 +727,19 @@ class ObraSeguraViewModel(
         }
     }
 
-    fun confirmStagedRestore(onRestartReady: () -> Unit) {
+    fun confirmStagedRestore(
+        onRestartReady: () -> Unit,
+        commitRestore: suspend (Application, BackupInspection) -> Result<RestoreCommitResult> = { ctx, insp ->
+            BackupHelper.commitStagedRestore(ctx, insp)
+        },
+    ) {
         val inspection = _backupUiState.value.pendingInspection ?: return
         if (_backupUiState.value.busy) return
         _backupUiState.update {
             it.copy(pendingInspection = null, busy = true, status = null, isError = false)
         }
         viewModelScope.launch {
-            BackupHelper.commitStagedRestore(getApplication(), inspection)
+            commitRestore(getApplication(), inspection)
                 .onSuccess { result ->
                     result.restoredSettings?.let { s ->
                         repository.preferences.applyRestoredNonSensitiveSettings(
@@ -711,7 +756,7 @@ class ObraSeguraViewModel(
                     }
                     _sessionDraft.value = null
                     _lastSavedSession.value = null
-                    (getApplication() as? ObraSeguraApp)?.rebuildContainer()
+                    rebuildContainerAndRefreshRepository()
                     _backupUiState.update {
                         it.copy(busy = false, isError = false, status = BackupStatus.Restored)
                     }
@@ -725,9 +770,24 @@ class ObraSeguraViewModel(
                                 it.copy(busy = false, isError = true, status = BackupStatus.InsufficientStorage)
                             }
                         }
+                        err is RestorePreWriteException -> {
+                            // Room was closed before live files changed: rebuild container & restart cleanly
+                            // with a clear message that original data was NOT modified.
+                            rebuildContainerAndRefreshRepository()
+                            (getApplication<Application>() as? ObraSeguraApp)?.pendingRestoreNoticeName =
+                                NOTICE_ABORTED_NO_CHANGES
+                            _pendingRestoreNotice.value = BackupStatus.RestoreAbortedNoChanges
+                            _backupUiState.update {
+                                it.copy(busy = false, isError = true, status = BackupStatus.RestoreAbortedNoChanges)
+                            }
+                            onRestartReady()
+                        }
                         err is RestoreRollbackException && err.verified && !markerFile.exists() -> {
                             // Rollback succeeded & BOTH DB + all signatures verified: rebuild container and restart cleanly
-                            (getApplication() as? ObraSeguraApp)?.rebuildContainer()
+                            rebuildContainerAndRefreshRepository()
+                            (getApplication<Application>() as? ObraSeguraApp)?.pendingRestoreNoticeName =
+                                NOTICE_RECOVERED
+                            _pendingRestoreNotice.value = BackupStatus.RestoreRecovered
                             _backupUiState.update {
                                 it.copy(busy = false, isError = true, status = BackupStatus.RestoreRecovered)
                             }
@@ -740,7 +800,7 @@ class ObraSeguraViewModel(
                             }
                         }
                         else -> {
-                            // Failure occurred before live files were modified — live data untouched
+                            // Failure occurred before closing Room and before modifying live files
                             _backupUiState.update {
                                 it.copy(busy = false, isError = true, status = BackupStatus.InvalidOrFailed)
                             }
@@ -859,11 +919,21 @@ class ObraSeguraViewModel(
     fun deleteArchivedWorkerWithPin(
         workerId: Long,
         currentPin: String,
-        onResult: (Boolean) -> Unit,
+        onResult: (DeleteWorkerOutcome) -> Unit,
     ) {
+        val pendingWorkerIds = _sessionDraft.value
+            ?.takeIf { it.savedSessionId == null }
+            ?.participants
+            ?.map { it.workerId }
+            ?.toSet()
+            .orEmpty()
+        if (workerId in pendingWorkerIds) {
+            onResult(DeleteWorkerOutcome.BLOCKED_PENDING_TALK)
+            return
+        }
         val current = settings.value
         if (_isVerifyingPin.value || System.currentTimeMillis() < current.pinLockoutUntilMillis) {
-            onResult(false)
+            onResult(DeleteWorkerOutcome.WRONG_PIN_OR_LOCKED)
             return
         }
         _isVerifyingPin.value = true
@@ -871,12 +941,12 @@ class ObraSeguraViewModel(
             try {
                 if (!repository.verifyPin(currentPin, current)) {
                     repository.recordFailedPinAttempt(current.pinFailedAttempts)
-                    onResult(false)
+                    onResult(DeleteWorkerOutcome.WRONG_PIN_OR_LOCKED)
                     return@launch
                 }
                 repository.clearPinFailures()
-                val deleted = repository.deleteArchivedWorker(workerId)
-                onResult(deleted)
+                val outcome = repository.deleteArchivedWorker(workerId, pendingWorkerIds)
+                onResult(outcome)
             } finally {
                 _isVerifyingPin.value = false
             }

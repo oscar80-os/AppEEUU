@@ -15,13 +15,19 @@ import com.example.data.local.WorkerEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.FontSizeOption
 import com.example.data.model.ParticipantStatus
+import com.example.ObraSeguraApp
+import com.example.ui.BackupStatus
+import com.example.ui.ObraSeguraViewModel
 import com.example.util.BackupHelper
 import com.example.util.BackupLimitExceededException
 import com.example.util.InsufficientStorageException
+import com.example.util.RestorePreWriteException
 import com.example.util.RestoreRollbackException
 import com.example.util.SecurityCrypto
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.os.Looper
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -30,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -916,6 +923,11 @@ class BackupWalRobolectricTest {
                 "Pre-replace failure must not wrap as RestoreRollbackException",
                 result.exceptionOrNull() is RestoreRollbackException,
             )
+            val preWriteErr = result.exceptionOrNull() as? RestorePreWriteException
+            assertTrue(
+                "Expected RestorePreWriteException with roomClosed=true, got ${result.exceptionOrNull()}",
+                preWriteErr != null && preWriteErr.roomClosed,
+            )
             assertFalse("Rollback marker must be deleted on pre-replace failure", marker.exists())
 
             val db2 = Room.databaseBuilder(context, ObraSeguraDatabase::class.java, dbName)
@@ -1062,6 +1074,82 @@ class BackupWalRobolectricTest {
             context.deleteDatabase(dbName)
             sigDir.deleteRecursively()
             existingFile.delete()
+        }
+    }
+
+    @Test
+    fun preWriteRestoreFailureAfterCloseRoom_rebuildsContainerAndAllowsAddingWorkerWithoutManualRestart() = runTest {
+        val app = ApplicationProvider.getApplicationContext<ObraSeguraApp>()
+        ObraSeguraDatabase.closeInstance()
+        app.deleteDatabase(ObraSeguraDatabase.DATABASE_NAME)
+        val sigDir = File(app.filesDir, "signatures").apply { deleteRecursively(); mkdirs() }
+        val backupFile = File(app.cacheDir, "vm_pre_write_backup.obraseg").apply { delete() }
+        app.rebuildContainer()
+
+        val initialRepo = app.container.repository
+        val viewModel = ObraSeguraViewModel(app, initialRepo)
+        try {
+            initialRepo.addWorker("Original Intacto", "Albañil")
+            val dbLive = ObraSeguraDatabase.getInstance(app)
+            BackupHelper.createEncryptedBackupToFile(
+                context = app,
+                roomDb = dbLive,
+                dbFile = app.getDatabasePath(ObraSeguraDatabase.DATABASE_NAME),
+                sigDir = sigDir,
+                destFile = backupFile,
+                password = "VmPreWritePass1",
+            ).getOrThrow()
+
+            val inspection = BackupHelper.inspectBackupBytes(app, backupFile.readBytes(), "VmPreWritePass1")
+            viewModel.setPendingInspectionForTest(inspection)
+
+            var restartTriggered = false
+            viewModel.confirmStagedRestore(
+                onRestartReady = { restartTriggered = true },
+                commitRestore = { ctx, insp ->
+                    BackupHelper.commitStagedRestore(
+                        context = ctx,
+                        inspection = insp,
+                        databaseName = ObraSeguraDatabase.DATABASE_NAME,
+                        targetSigDir = sigDir,
+                        closeRoom = { ObraSeguraDatabase.closeInstance() },
+                        onBeforeReplaceHook = { throw IllegalStateException("Injected pre-replace error") },
+                    )
+                },
+            )
+
+            // Wait for viewModelScope coroutine (runs on Dispatchers.Main + Dispatchers.IO)
+            val deadline = System.currentTimeMillis() + 5_000L
+            while (!restartTriggered && System.currentTimeMillis() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(20L)
+            }
+            assertTrue("Controlled restart callback must run after pre-write failure following closeRoom()", restartTriggered)
+            assertEquals(BackupStatus.RestoreAbortedNoChanges, viewModel.backupUiState.value.status)
+            assertEquals(BackupStatus.RestoreAbortedNoChanges, viewModel.pendingRestoreNotice.value)
+            assertEquals(
+                ObraSeguraViewModel.NOTICE_ABORTED_NO_CHANGES,
+                app.pendingRestoreNoticeName,
+            )
+
+            // Add a worker RIGHT AFTER without manually restarting the app!
+            var addedId = -1L
+            viewModel.addWorker("Nuevo Sin Reiniciar", "Pintura") { id -> addedId = id }
+            val addDeadline = System.currentTimeMillis() + 5_000L
+            while (addedId <= 0L && System.currentTimeMillis() < addDeadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(20L)
+            }
+            assertTrue("Must be able to add worker right after pre-write failure without manual restart", addedId > 0L)
+
+            val names = app.container.repository.allWorkersFlow.first().map { it.fullName }.toSet()
+            assertEquals(setOf("Original Intacto", "Nuevo Sin Reiniciar"), names)
+        } finally {
+            app.consumePendingRestoreNoticeName()
+            ObraSeguraDatabase.closeInstance()
+            app.deleteDatabase(ObraSeguraDatabase.DATABASE_NAME)
+            sigDir.deleteRecursively()
+            backupFile.delete()
         }
     }
 
